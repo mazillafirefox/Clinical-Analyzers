@@ -498,6 +498,13 @@ th .qm{background:#CFD0D2;color:#3C3F44}
 .rg table.rg-rx thead th,.rg table.rg-fu thead th{background:#fff}
 .rg td.rg-calc.rg-small{white-space:normal;font-family:var(--sans);text-align:left;color:var(--muted);background:#fff}
 @media (max-width:820px){ .rg .rg-kp,.rg .rg-cols3{grid-template-columns:1fr} }
+.dbpanel{border:1px solid var(--rule);border-left:4px solid var(--teal);background:#FBFBFC;padding:14px 18px;margin:0 0 22px;text-align:left;display:grid;grid-template-columns:1fr auto;gap:6px 18px;align-items:center}
+.dbpanel .dbp-h{font-family:var(--cond);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.dbpanel .dbp-n{font-size:15px;color:var(--text)} .dbpanel .dbp-n b{font-family:var(--mono);font-size:20px;color:var(--ink)}
+.dbpanel .dbp-acts{grid-row:1/span 2;grid-column:2;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.dbpanel .dbp-note{grid-column:1/-1;font-size:12px;color:var(--muted);margin:2px 0 0}
+.dbpanel .dbp-err{color:var(--teal-dk)}
+@media (max-width:700px){ .dbpanel{grid-template-columns:1fr} .dbpanel .dbp-acts{grid-row:auto;grid-column:1;justify-content:flex-start} }
 </style>
 </head>
 <body>
@@ -543,6 +550,7 @@ th .qm{background:#CFD0D2;color:#3C3F44}
       <div class="acct-actions"><button class="btn btn-light btn-sm" id="btnLogoutUpload">Log out</button></div>
     </div>
     <div class="drop" id="drop">
+      <div class="dbpanel" id="dbPanel" hidden></div>
       <h2>Drop your data file here</h2>
       <p>Built for the current Refractive Outcomes Analyzer data template (.xlsx) — Research v4.16 format. The selected file is read locally in your browser. Supported VA formats include 20-ft Snellen, 6-m Snellen, Decimal and logMAR.</p>
       <button class="btn btn-primary" id="btnPick">Choose file</button>
@@ -4926,7 +4934,7 @@ function autoSync(e){
   entry.sync = {state:'busy'};
   if(typeof renderEntry==='function') renderEntry();
   cloudPushEye(e).then(()=>{
-    entry.sync = {state:'ok', at:new Date()};
+    entry.sync = {state:'ok', at:new Date()}; cloud.count = null;
     if(wasCleanBefore) state.dirty = false;                             // this record was the only pending change
     if(typeof renderEntry==='function') renderEntry();
     renderCloud();
@@ -4988,20 +4996,30 @@ async function cloudSync(){
       }
     }
     state.dirty = false; state._dirtyBeyond = false;
-    cloud.msg = `Synced ${nEyes} eyes and ${nVisits} visits to the database.`;
+    cloud.msg = `Synced ${nEyes} eyes and ${nVisits} visits to the database.`; cloud.count = null;
   }catch(err){ cloud.msg = 'Sync failed: '+String(err.message||err); }
   cloud.busy=false; render(); renderCloud();
 }
 
 /* the database -> a workbook the normal parser understands */
+/* PostgREST caps each response (1000 rows by default): page through */
+async function fetchAllRows(table, cols){
+  const out = [];
+  for(let from = 0;; from += 1000){
+    const r = await sb.from(table).select(cols).order('id').range(from, from + 999);
+    if(r.error) return {data:null, error:r.error};
+    out.push(...r.data);
+    if(r.data.length < 1000) return {data:out, error:null};
+  }
+}
 async function cloudOpen(){
   if(!sb || !cloud.profile) return;
   cloud.busy=true; cloud.msg='Loading…'; renderCloud();
   try{
     await cloudRefreshSites();
-    const ey = await sb.from('eyes').select('id, record_id, site_id, data');
+    const ey = await fetchAllRows('eyes', 'id, record_id, site_id, data');
     if(ey.error) throw ey.error;
-    const vs = await sb.from('visits').select('eye_id, visit_code, data');
+    const vs = await fetchAllRows('visits', 'id, eye_id, visit_code, data');
     if(vs.error) throw vs.error;
     const visitsByEye = {};
     for(const v of vs.data){ (visitsByEye[v.eye_id] ||= []).push(v); }
@@ -5144,8 +5162,45 @@ function renderLogin(){
       ${dbPanel}`;
   }
 }
+/* what the database holds for this account (the site's records, or every site for an admin) */
+async function cloudCount(){
+  if(typeof sb==='undefined' || !sb || !cloud.profile || cloud.counting) return;
+  cloud.counting = true;
+  try{
+    const ey = await fetchAllRows('eyes', 'id, record_id');
+    if(ey.error) throw ey.error;
+    const vs = await fetchAllRows('visits', 'id');
+    if(vs.error) throw vs.error;
+    const pts = new Set(ey.data.map(r=>String(r.record_id||'').replace(/-(OD|OS)$/i,'')));
+    cloud.count = {eyes:ey.data.length, patients:pts.size, visits:vs.data.length, at:new Date()};
+  }catch(err){ cloud.count = {err:String(err.message||err)}; }
+  cloud.counting = false; renderCloud();
+}
+function dbPanelHtml(){
+  const c = cloud.count, p = cloud.profile;
+  const scope = p.role==='admin' ? 'all sites' : (p.sites && (p.sites.code||p.sites.name)) || 'your site';
+  const t = c && c.at ? c.at.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : '';
+  const n = !c ? 'Counting…'
+    : c.err ? `<span class="dbp-err">Could not read the database: ${esc(c.err)}</span>`
+    : c.eyes ? `<b>${c.eyes}</b> eye${c.eyes===1?'':'s'} · <b>${c.patients}</b> patient${c.patients===1?'':'s'} · <b>${c.visits}</b> follow-up visit${c.visits===1?'':'s'}`
+    : 'No records yet';
+  return `<div class="dbp-h">Saved in the database · ${esc(scope)}${t?` · counted ${t}`:''}</div>
+    <div class="dbp-n">${n}</div>
+    <div class="dbp-acts"><button class="btn btn-primary" id="dbOpen" ${c && c.eyes && !cloud.busy ? '' : 'disabled'}>${cloud.busy ? 'Opening…' : 'Open the saved data →'}</button>
+      <button class="btn btn-light btn-sm" id="dbRecount" ${cloud.counting?'disabled':''}>Refresh</button></div>
+    <div class="dbp-note">A file you choose below is only read in this tab — press “Sync to database” inside to save it here.${cloud.msg?` <b>${esc(cloud.msg)}</b>`:''}</div>`;
+}
+document.addEventListener('click', ev => {
+  if(ev.target.id==='dbOpen'){ cloudOpen(); return; }
+  if(ev.target.id==='dbRecount'){ cloud.count = null; cloudCount(); }
+});
 function renderCloud(){
   renderLogin();
+  const dbp = document.querySelector('#dbPanel');
+  if(dbp){
+    if(authReady()){ dbp.hidden = false; dbp.innerHTML = dbPanelHtml(); if(!cloud.count && !cloud.counting) setTimeout(cloudCount, 0); }
+    else { dbp.hidden = true; dbp.innerHTML = ''; cloud.count = null; }
+  }
   const box = document.querySelector('#cloudBox');
   if(box){ box.hidden = true; box.innerHTML = ''; box.setAttribute('aria-hidden','true'); }
 
@@ -5168,7 +5223,7 @@ function renderCloud(){
   const chip = document.querySelector('#cloudChip');
   const syncBtn = document.querySelector('#btnCloudSync');
   if(chip) chip.hidden = !(authReady());
-  if(chip && authReady()) chip.textContent = '☁ '+(cloud.profile.sites?.code || cloud.profile.role);
+  if(chip && authReady()){ chip.textContent = '☁ '+(cloud.profile.sites?.code || cloud.profile.role) + (cloud.count && cloud.count.eyes!==undefined ? ` · ${cloud.count.eyes} eyes in database` : ''); }
   if(syncBtn){
     syncBtn.hidden = !(authReady() && cloud.profile.role!=='viewer');
     syncBtn.disabled = cloud.busy;
