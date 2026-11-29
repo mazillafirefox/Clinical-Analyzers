@@ -2436,9 +2436,17 @@ function renderTables(co){
   $('#gTab').innerHTML = h;
 }
 
-function longRows(){
+/* the eyes the left-hand filters select (procedure, surgeon, site, eye, range, exclusions, research one-eye);
+   every visit of those eyes is listed — visit window and enhancement censoring apply per graph */
+function filteredEyes(){
+  let base = baseEligibleEyes();
+  if(state.eye==='one'||state.eye==='first') base = selectOneEligiblePerPatient(base);
+  return base;
+}
+const rawScopeEyes = () => ui.rawAll ? state.raw : filteredEyes();
+function longRows(eyes=state.raw){
   const out=[];
-  for(const e of state.raw){
+  for(const e of eyes){
     const baseRow = v => ({
       record:e.id, patient:e.patient, eye:e.side, procedure:e.procedure, surgeon:e.surgeon, site:e.site,
       age:e.age, surgery_date: ymd(e.sdate),
@@ -2470,7 +2478,8 @@ function longRows(){
 }
 
 function renderRaw(){
-  let rows = longRows();
+  const scopeEyes = rawScopeEyes();
+  let rows = longRows(scopeEyes);
   const cols = Object.keys(rows[0]||{});
   if(ui.search){
     const q = ui.search.toLowerCase();
@@ -2486,7 +2495,8 @@ function renderRaw(){
   const show = rows.slice(0,500);
   $('#gRaw').innerHTML = qcDataHtml()+`
     <div class="tablebar"><input type="search" id="rawSearch" placeholder="Search records, surgeons, complications…" value="${esc(ui.search)}">
-      <span style="font-size:12px;color:var(--muted)">${rows.length} rows${rows.length>500?' · showing first 500':''} · one row per eye per visit · click a header to sort, a row to open the eye</span></div>
+      <span class="segmented" style="margin:0 4px"><button class="segbtn" data-rawscope="f" aria-pressed="${!ui.rawAll}">Filtered · ${scopeEyes===state.raw?filteredEyes().length:scopeEyes.length} eyes</button><button class="segbtn" data-rawscope="all" aria-pressed="${!!ui.rawAll}">All in file · ${state.raw.length} eyes</button></span>
+      <span style="font-size:12px;color:var(--muted)">${rows.length} rows${rows.length>500?' · showing first 500':''} · one row per eye per visit · ${ui.rawAll?'every eye in the file':'eyes selected by the filters on the left'} · click a header to sort, a row to open the eye</span></div>
     <div class="tablewrap"><table><thead><tr>${cols.map(c=>{
       const fx = {days:'days', pre_seq:'seq', seq:'seq', error:'error', deq:'deq', attempted:'attempted',
         udva_logmar:'logmar', cdva_logmar:'logmar', lines_cdva:'lines', tia:'tia', sia:'sia', ci:'ci', ae:'ae',
@@ -2496,11 +2506,11 @@ function renderRaw(){
       const v=r[c], isNum = typeof v==='number';
       return `<td class="${isNum?'num':''}">${v===null||v===undefined?'':isNum?(Number.isInteger(v)?v:v.toFixed(2)):esc(v)}</td>`;
     }).join('')}</tr>`).join('')}</tbody></table></div>
-    <div class="note" style="padding:10px 0">This is the exact long-format table every chart is computed from. Export it as CSV for R, Python or SPSS.</div>`;
+    <div class="note" style="padding:10px 0">${ui.rawAll?'Every eye in the file, all visits.':'The eyes the filters on the left select, with all their visits — the charts then use the chosen visit (and visit window / enhancement rules if set).'} Export CSV exports the rows shown here (${ui.rawAll?'all eyes':'filtered eyes'}) for R, Python or SPSS.</div>`;
 }
 
 function exportCsv(){
-  const rows = longRows(); if(!rows.length) return;
+  const rows = longRows(rawScopeEyes()); if(!rows.length) return;
   const cols = Object.keys(rows[0]);
   const csv = [cols.join(',')].concat(rows.map(r=>cols.map(c=>{
     const v=r[c]; if(v===null||v===undefined) return '';
@@ -2508,7 +2518,7 @@ function exportCsv(){
   }).join(','))).join('\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));
-  a.download = 'refractive_outcomes_long.csv'; a.click();
+  a.download = ui.rawAll ? 'refractive_outcomes_long.csv' : 'refractive_outcomes_long_filtered.csv'; a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
 }
 
@@ -3254,6 +3264,8 @@ Existing values will NOT be converted. New Add/Edit entries will be required to 
     if(evi){ $('#drawer').hidden = true; const parts = evi.getAttribute('data-editvisit').split('|');
       loadVisitIntoForm(parts[0], parts[1]); return; }
 
+    const rs = el.closest && el.closest('[data-rawscope]');
+    if(rs){ ui.rawAll = rs.getAttribute('data-rawscope')==='all'; renderRaw(); return; }
     const th = el.closest && el.closest('[data-sort]');
     if(th){ const c = th.getAttribute('data-sort');
       ui.sortDir = (ui.sortCol===c) ? -ui.sortDir : 1; ui.sortCol = c; renderRaw(); return; }
