@@ -430,6 +430,74 @@ th .qm{background:#CFD0D2;color:#3C3F44}
 .guide-content .guide-caution{padding:9px 11px;background:#FFF8E8;border-left:3px solid var(--amber);margin-top:12px}
 .iconbtn.guidebtn{font-weight:800;font-family:var(--mono)}
 
+
+/* ============ data entry — Registry layout ============ */
+.formcard.rg[data-mode=followup]{max-width:none}
+.rg .rg-sub{font-family:var(--cond);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:16px 0 7px;font-weight:600}
+.rg .rg-sub:first-of-type{margin-top:6px}
+.rg h6{font-family:var(--cond);font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:0 0 6px;padding-bottom:4px;border-bottom:1px solid var(--rule-2);font-weight:600}
+.rg h6 ~ h6{margin-top:14px}
+.rg .rg-note{display:block;font-size:11.5px;color:var(--muted);margin:5px 0 0}
+.rg .rg-muted{font-size:11.5px;color:var(--muted)}
+.rg .rg-small{font-size:11px}
+.rg .rg-link{border:0;background:none;padding:0;color:var(--teal);text-decoration:underline;font-size:inherit;cursor:pointer}
+.rg .rg-link.rg-dang{font-size:11.5px}
+.rg .rg-pd{display:flex;align-items:center;gap:10px;margin:0 0 4px}
+.rg .rg-pd > label{font-size:11.5px;color:var(--muted)} .rg .rg-pd > label b{color:var(--teal)}
+.rg .rg-pdbox{width:180px}
+.rg .rg-tw{overflow-x:auto;max-width:100%}
+.rg table.rg-rx,.rg table.rg-fu{border-collapse:collapse;font-size:13px}
+.rg table.rg-rx th,.rg table.rg-rx td,.rg table.rg-fu th,.rg table.rg-fu td{padding:4px 5px;vertical-align:top;text-align:left}
+.rg table.rg-rx thead th,.rg table.rg-fu thead th{font-family:var(--cond);font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);font-weight:600;border-bottom:1px solid var(--rule);white-space:nowrap}
+.rg table.rg-rx thead th i,.rg table.rg-rx tbody th i{font-style:normal;color:#9A9DA1;text-transform:none;letter-spacing:0;margin-left:3px;font-size:10.5px}
+.rg table.rg-rx tbody th{font-weight:600;white-space:nowrap;padding-top:9px;font-size:12.5px;width:150px}
+.rg table.rg-rx tbody th b,.rg table.rg-fu tbody th b{color:var(--teal)}
+.rg table.rg-rx tbody tr{border-bottom:1px solid var(--rule-2)}
+.rg table.rg-rx td{width:104px}
+.rg table.rg-rx td.rg-gap,.rg table.rg-rx th.rg-gap{width:14px;padding:0}
+.rg table.rg-rx input,.rg table.rg-rx select,.rg table.rg-fu input,.rg table.rg-fu select,.rg table.rg-fu textarea{width:100%;font-family:var(--sans);font-size:13px;padding:5px 7px;border:1px solid var(--rule);background:#fff}
+.rg table.rg-rx td.bad input,.rg table.rg-fu td.bad input,.rg table.rg-fu td.bad select{border-color:var(--teal);background:#FEF7F7}
+.rg td .fe{display:block;font-size:11px;color:var(--teal-dk);line-height:1.25;margin-top:2px;white-space:normal}
+.rg .rg-calc{font-family:var(--mono);font-size:12.5px;color:var(--ink);background:#F6F7F8;text-align:right;white-space:nowrap;padding-top:9px}
+.rg span.rg-calc{display:block;padding:5px 7px}
+.rg tr.rg-ref th,.rg tr.rg-ref td.rg-calc{color:var(--muted)}
+.rg tr.rg-auto td input{background:#F4F8F6;border-style:dashed}
+.rg tr.rg-adj th{color:var(--muted)}
+.rg tr.rg-lc th,.rg tr.rg-lc td.rg-calc{font-weight:700;background:#FDF1F1}
+.rg .rg-num{text-align:right;font-family:var(--mono)}
+.rg .va-combo input{border-radius:0!important}
+.rg .va-combo .va-toggle{width:24px;border:1px solid var(--rule);border-radius:0;font-size:11px}
+.rg table .va-combo .va-toggle{width:22px}
+.rg .rg-kp{display:grid;grid-template-columns:minmax(0,330px) 1fr;gap:22px;align-items:start}
+.rg table.rg-kt td{width:96px}
+.rg .rg-cols3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
+.rg .ff.rg-rf{display:grid;grid-template-columns:1fr 132px;align-items:center;gap:4px 8px;margin-bottom:6px}
+.rg .ff.rg-rf > label{font-size:12px;color:var(--text)}
+.rg .ff.rg-rf .rg-note,.rg .ff.rg-rf .fe{grid-column:1/-1}
+.rg .rg-ri{display:flex;align-items:center;gap:5px}
+.rg .rg-ri .rg-u{font-size:11px;color:#9A9DA1;min-width:22px}
+.rg .ff textarea{width:100%;font-family:var(--sans);font-size:13px;padding:5px 7px;border:1px solid var(--rule)}
+.rg .ff label i{font-style:normal}
+.rg table.rg-fu tbody th{font-weight:500;white-space:nowrap;font-size:12.5px;padding-top:8px;position:sticky;left:0;background:#fff;z-index:1}
+.rg table.rg-fu tr.rg-sec th{font-family:var(--cond);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 5px 3px;border-bottom:1px solid var(--rule)}
+.rg table.rg-fu td.rg-vc{min-width:118px;width:118px}
+.rg table.rg-fu th.rg-vc.on,.rg table.rg-fu td.rg-vc.on{background:#FBF3F3}
+.rg table.rg-fu .rg-pre{min-width:84px;color:var(--muted);font-family:var(--mono);font-size:12px;background:#F6F7F8;text-align:right;padding-top:9px;white-space:nowrap}
+.rg .rg-vt{font-weight:700;color:var(--ink);text-transform:none;letter-spacing:0;font-family:var(--sans);font-size:12.5px}
+.rg .rg-warnc{color:var(--amber)!important;font-weight:700}
+.rg table.rg-fu tfoot td{padding-top:8px}
+.rg-ov{position:fixed;inset:0;background:rgba(30,31,34,.42);z-index:400;display:flex;align-items:center;justify-content:center;padding:16px}
+.rg-md{background:#fff;max-width:520px;width:100%;padding:20px 22px;box-shadow:0 20px 50px rgba(0,0,0,.25);border-top:3px solid var(--teal)}
+.rg-md h3{font-family:var(--cond);font-size:15px;letter-spacing:.05em;text-transform:uppercase;margin:0 0 10px}
+.rg-vaex p{margin:0 0 9px;font-size:13.5px} .rg-vaex ul{margin:0 0 10px 18px;padding:0;font-size:13px} .rg-vaex li{margin:3px 0}
+.rg-vaex .rg-big{font-family:var(--mono);font-size:22px;font-weight:600;margin:0 0 8px}
+.rg-vaex .rg-alt{background:#FFF6E5;border-left:3px solid var(--amber);padding:6px 9px}
+.rg-acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px}
+.rg-acts [data-vax=ok]:focus{outline:3px solid #F2B8BB;outline-offset:2px}
+.rg table.rg-rx tbody th,.rg table.rg-fu tbody th{text-transform:none;letter-spacing:0;font-family:var(--sans);color:var(--text);background:#fff}
+.rg table.rg-rx thead th,.rg table.rg-fu thead th{background:#fff}
+.rg td.rg-calc.rg-small{white-space:normal;font-family:var(--sans);text-align:left;color:var(--muted);background:#fff}
+@media (max-width:820px){ .rg .rg-kp,.rg .rg-cols3{grid-template-columns:1fr} }
 </style>
 </head>
 <body>
@@ -1357,7 +1425,7 @@ function cohort(){
   if(state.eye==='one'||state.eye==='first') base=selectOneEligiblePerPatient(base);
   const out=[];
   for(const e of base){
-    const v=e.visits[state.visit];if(!v||v.S===null)continue;
+    const v=e.visits[state.visit];if(!v||(v.S===null&&v.udva===null&&v.cdva===null))continue;   /* acuity-only visits (e.g. day 1 without manifest) count for the acuity graphs; refraction graphs use the eyes that have a manifest */
     if(state.oEnh&&e.enh&&e.enhDate&&v.date&&v.date>=e.enhDate)continue;
     if(state.oWindow&&v.days!==null&&(v.days<lo||v.days>hi))continue;
     out.push(Object.assign(Object.create(Object.getPrototypeOf(e)),e,{v}));
@@ -1855,7 +1923,7 @@ function renderStandard(co){
     series:[{name:'', color:C.teal, values:dcats.map(d=>pct(dEyes.filter(dsel(d)).length, dEyes.length)),
              meta:dcats.map(d=>binMeta(dEyes, dsel(d)))}],
     xLabel:'Snellen lines of difference (post-op UDVA − pre-op CDVA)',
-    annotL:[nLab, tLab],
+    annotL:[nEyes(dEyes.length), tLab],
     annotR:[`n=${dEyes.length}`, `same or better: ${pct(dEyes.filter(e=>linesDiff(e.pre_cdva,e.v.udva)>=0).length,dEyes.length).toFixed(4)}%`]
   }), 'Efficacy, not safety: how uncorrected vision now compares with the best spectacle-corrected vision before surgery.',
      gap('pair of post-op UDVA and pre-op CDVA', dEyes.length, 'the difference cannot be computed')));
@@ -1869,7 +1937,7 @@ function renderStandard(co){
     id:'03', cats: ccats.map(d=>d<=-3?'lost ≥3':d<0?'lost '+(-d):d===0?'no change':d>=3?'gained ≥3':'gained '+d), tipCat:'Change',
     series:[{name:'', color: loss2>0?C.amber:C.teal, values:ccats.map(d=>pct(cEyes.filter(csel(d)).length, cEyes.length)),
              meta:ccats.map(d=>binMeta(cEyes, csel(d)))}],
-    xLabel:'Change in Snellen lines of CDVA', annotL:[nLab, tLab],
+    xLabel:'Change in Snellen lines of CDVA', annotL:[nEyes(cEyes.length), tLab],
     annotR:[`n=${cEyes.length}`, `lost ≥2 lines: ${loss2.toFixed(4)}%`]
   }), 'The primary safety measure. Loss of two or more lines should be zero or near zero — click that bar to inspect any eye that lost vision.',
      gap('post-op CDVA', cEyes.length, 'the safety outcome cannot be assessed')));
@@ -1880,7 +1948,7 @@ function renderStandard(co){
     tip:eyeTip(e, `attempted ${f2(e.attempted)} D · achieved ${f2(e.pre_seq-e.v.seq)} D · error ${f2(errOf(e))} D`)}));
   const opt = {id:'04', points:scPts, square:true, identity:true, bands:[0.5,1.0], regression:true,
     xLabel:'Attempted SEQ correction (D)', yLabel:'Achieved SEQ correction (D)',
-    annotL:[nLab, tLab], tickFmt:v=>v.toFixed(2)};
+    annotL:[nEyes(scPts.length), tLab], tickFmt:v=>v.toFixed(2)};
   const svg4 = scatterChart(opt), r = opt.regOut;
   out.push(card('04','Spherical equivalent — attempted vs achieved','Accuracy',
     svg4.replace('</svg>', annotBox(M.l+PW-8, 6, [
@@ -1908,7 +1976,7 @@ function renderStandard(co){
     series:[{name:'', color:C.teal, values:bins.map(b=>pct(eEyes.filter(e=>inErrBin(errOf(e),b)).length, eEyes.length)),
              meta:bins.map(b=>binMeta(eEyes, e=>inErrBin(errOf(e),b)))}],
     yMax:70, yTicks:[0,10,20,30,40,50,60,70],
-    xLabel:'Deviation from target (post-op SEQ − target, D)', annotL:[nLab, tLab],
+    xLabel:'Deviation from target (post-op SEQ − target, D)', annotL:[nEyes(eEyes.length), tLab],
     annotR:[`±0.25 D: ${f4(withinP(errs,0.25))}%`, `±0.50 D: ${f4(withinP(errs,0.5))}%`, `±1.00 D: ${f4(withinP(errs,1.0))}%`, `mean ${f4(mean(errs))} D`, `MAE ${f4(mean(errs.map(Math.abs)))} D`]
   }), 'The centre bar is the ±0.13 D band used by the JRS standard. A distribution skewed to one side is systematic bias, not random scatter.',
      gap('post-op refraction', eEyes.length, 'accuracy cannot be measured')));
@@ -1922,7 +1990,7 @@ function renderStandard(co){
     id:'06', cats: dbins.map(b=>b[2].split('\n')), tipCat:'DEQ',
     series:[{name:'', color:C.teal, values:dbins.map(b=>pct(dqEyes.filter(e=>dqIn(e.v.deq,b)).length, dqEyes.length)),
              meta:dbins.map(b=>binMeta(dqEyes, e=>dqIn(e.v.deq,b)))}],
-    xLabel:'Defocus equivalent (D) = |SEQ| + |cylinder| ÷ 2', annotL:[nLab, tLab],
+    xLabel:'Defocus equivalent (D) = |SEQ| + |cylinder| ÷ 2', annotL:[nEyes(dqEyes.length), tLab],
     annotR:[`≤0.50 D: ${pct(dqEyes.filter(e=>e.v.deq<=0.5).length,dqEyes.length).toFixed(4)}%`,
             `≤1.00 D: ${pct(dqEyes.filter(e=>e.v.deq<=1).length,dqEyes.length).toFixed(4)}%`]
   }), 'Combines residual sphere and cylinder into the single number that best tracks how the patient actually sees.',
@@ -1940,7 +2008,7 @@ function renderStandard(co){
        meta:abins.map(b=>binMeta(postE, e=>inBin(Math.abs(e.v.C),b)))},
       {name:'Pre-op', color:C.plum, values:abins.map(b=>pct(co.filter(e=>inBin(Math.abs(e.pre_C||0),b)).length, co.length)),
        meta:abins.map(b=>binMeta(co, e=>inBin(Math.abs(e.pre_C||0),b)))}],
-    xLabel:'Magnitude of refractive astigmatism (D)', annotL:[nLab, tLab],
+    xLabel:'Magnitude of refractive astigmatism (D)', annotL:[nEyes(postE.length), tLab],
     annotR:[`post-op ≤0.50 D: ${pct(postE.filter(e=>Math.abs(e.v.C)<=0.5).length,postE.length).toFixed(4)}%`,
             `post-op ≤1.00 D: ${pct(postE.filter(e=>Math.abs(e.v.C)<=1).length,postE.length).toFixed(4)}%`],
     legend:[{c:C.teal,t:'Post-op',n:postE.length},{c:C.plum,t:'Pre-op',n:co.length}]
@@ -2115,7 +2183,7 @@ function renderAstig(co){
     xLabel:'Pre-op astigmatism', yLabel:'% of eyes meeting the threshold',
     legend:[{c:C.teal,t:'≤0.50 D residual',n:co.filter(e=>e.v.C!==null).length},
             {c:C.tealL,t:'≤1.00 D residual',n:co.filter(e=>e.v.C!==null).length}],
-    annotL:[nEyes(co.length), V.en+' post-op']
+    annotL:[nEyes(co.filter(e=>e.v.C!==null).length), V.en+' post-op']
   }), 'If the high-astigmatism group falls away, the cylinder side of the nomogram needs its own adjustment.'));
 
   const va = co.map(e=>({e,r:vectorAnalysis(e)})).filter(o2=>o2.r&&o2.r.tia>0);
@@ -2300,7 +2368,7 @@ function renderTables(co){
       <td class="num">${f4(mean(c.map(e=>e.v.udva).filter(x=>x!==null)))}</td>
       <td class="num">${f4(mean(c.map(e=>e.v.cdva).filter(x=>x!==null)))}</td>
       <td class="num">${f4(mean(c.map(e=>e.v.seq).filter(x=>x!==null)))}</td>
-      <td class="num">${f4(mean(c.map(e=>Math.abs(e.v.C??0))))}</td>
+      <td class="num">${f4(mean(c.filter(e=>e.v.C!==null&&e.v.C!==undefined).map(e=>Math.abs(e.v.C))))}</td>
       <td class="num">${f4(s2.p2020)}%</td><td class="num">${f4(s2.p2040)}%</td>
       <td class="num">${f4(s2.w050)}%</td><td class="num">${f4(s2.w100)}%</td></tr>`;
   }
@@ -2524,7 +2592,8 @@ function render(){
   activeFilterChips();
   const reo=$('#researchEyeOpts'); if(reo) reo.hidden=!(state.eye==='one'||state.eye==='first');
   $('#countBox').innerHTML = `Analysing ${co.length} eyes / ${new Set(co.map(e=>e.patient)).size} patients<br>
-    of ${state.raw.length} eyes in file${state.oWindow?`<br>window ${lo}–${hi} days`:''}`;
+    of ${state.raw.length} eyes in file${state.oWindow?`<br>window ${lo}–${hi} days`:''}${(()=>{const n=co.filter(e=>e.v.S===null).length;
+      return n?`<br><span title="Acuity graphs include them; refraction and astigmatism graphs use the eyes with a manifest refraction.">${n} with acuity only (no manifest)</span>`:'';})()}`;
   if(!co.length){
     $('#readout').innerHTML = '';
     const msg = state.raw.length
@@ -3477,83 +3546,6 @@ const SEC_DESC = {
   'Treatment':'What was entered into the laser, and the profile used.',
   'Record status':'Whether this eye counts towards the audit.'
 };
-const FORM_EYE = [
-  ['Identification', [
-    {k:'patient_id', l:'Patient ID', t:'text', req:1, hint:'De-identified code only — never a name or hospital number.'},
-    {k:'side', l:'Eye', t:'sel', opts:['OD','OS'], req:1},
-    {k:'procedure', l:'Procedure', t:'sel', opts:['Z-LASIK','CLEAR','PRK','Other'], req:1},
-    {k:'gender', l:'Sex', t:'sel', opts:['','M','F','Other']},
-    {k:'age_years', l:'Age at surgery', t:'int', min:10, max:99, req:1},
-    {k:'surgery_date', l:'Surgery date', t:'date', req:1},
-    {k:'surgeon_id', l:'Surgeon', t:'text', req:1, from:'surgeon'},
-    {k:'site', l:'Site', t:'text', req:1, from:'site'},
-    {k:'device_serial', l:'Device', t:'text', from:'device'},
-    {k:'nomogram_version', l:'Nomogram version', t:'text', from:'nomogram'},
-    {k:'study_eye_flag', l:'Pre-selected study eye', t:'sel', opts:['','Yes','No'], hint:'Optional. In Research mode choose “Pre-selected study_eye_flag” to use eyes marked Yes; if neither eye is marked, the seeded rule is used.'}
-  ]],
-  ['Pre-operative', [
-    {k:'pre_date', l:'Assessment date', t:'date'},
-    {dp:2, k:'pre_S', l:'Sphere (D)', t:'num', min:-20, max:20, req:1},
-    {dp:2, k:'pre_C', l:'Cylinder (D)', t:'num', min:-20, max:20, req:1, hint:'Enter minus or plus form. A plus cylinder is transposed to minus form automatically, so the axis is required.'},
-    {k:'pre_A', l:'Axis (°)', t:'int', min:0, max:180},
-    {k:'pre_udva', l:'UDVA', t:'va', req:1},
-    {k:'pre_cdva', l:'CDVA', t:'va', req:1},
-    {dp:2, k:'pre_k1', l:'K1 (D)', t:'num'},
-    {dp:2, k:'pre_k2', l:'K2 (D)', t:'num'},
-    {dp:2, k:'pre_km', l:'Km (D)', t:'num', hint:'Mean keratometry. If left blank and both K1 and K2 are available, Analyzer stores (K1 + K2) / 2.'},
-    {k:'pre_k1_axis', l:'K1 axis (°)', t:'int', min:0, max:180},
-    {k:'pre_pachy_thin', l:'Pachymetry (µm)', t:'int'},
-    {dp:2, k:'pre_q8', l:'Q-value @ 8 mm', t:'num', hint:'Corneal asphericity before treatment.'},
-    {k:'pre_comments', l:'Pre-op notes', t:'text', wide:1}
-  ]],
-  ['Treatment', [
-    {dp:2, k:'tx_S', l:'Sphere entered (D)', t:'num', min:-20, max:20, req:1},
-    {dp:2, k:'tx_C', l:'Cylinder entered (D)', t:'num', min:-20, max:20, req:1, hint:'Enter minus or plus form. A plus cylinder is transposed to minus form automatically, so the axis is required.'},
-    {k:'tx_A', l:'Axis entered (°)', t:'int', min:0, max:180},
-    {dp:2, k:'tx_target_se', l:'Target SEQ (D)', t:'num', min:-6, max:6, req:1, def:'0'},
-    {dp:2, k:'tx_target_C', l:'Target cylinder (D)', t:'num', min:-6, max:6, def:'0', hint:'Intended postoperative refractive cylinder for generalized Alpins analysis. Use 0 for emmetropic cylinder target.'},
-    {k:'tx_target_A', l:'Target cylinder axis (°)', t:'int', min:0, max:180, hint:'Required only when target cylinder is non-zero.'},
-    {dp:2, k:'tx_adjustment', l:'Nomogram adjustment (D)', t:'num', min:-3, max:3,
-      hint:'The amount added to or taken off the manifest refraction by the nomogram, in dioptres.'},
-    {k:'tx_optical_zone', l:'Optical zone (mm)', t:'num'},
-    {k:'tx_energy', l:'Energy (nJ)', t:'num'},
-    {dp:2, k:'tx_spot_spacing', l:'Spot spacing (µm)', t:'num'},
-    {dp:2, k:'tx_line_spacing', l:'Line spacing (µm)', t:'num'},
-    {k:'tx_suction_time', l:'Suction time (s)', t:'int'},
-    {k:'tx_treatment_time', l:'Treatment time (s)', t:'int'},
-    {k:'clear_cap_thickness', l:'Cap thickness (µm)', t:'int', only:'CLEAR'},
-    {dp:2, k:'clear_cap_diameter', l:'Cap diameter (mm)', t:'num', only:'CLEAR'},
-    {k:'clear_lent_thickness', l:'Lenticule thickness (µm)', t:'int', only:'CLEAR'},
-    {dp:2, k:'clear_lent_diameter', l:'Lenticule diameter (mm)', t:'num', only:'CLEAR'},
-    {k:'lasik_flap_type', l:'Flap type', t:'sel', opts:['','2D','3D'], only:'Z-LASIK'},
-    {k:'lasik_flap_thickness', l:'Flap thickness (µm)', t:'int', only:'Z-LASIK'},
-    {dp:2, k:'lasik_flap_diameter', l:'Flap diameter (mm)', t:'num', only:'Z-LASIK'},
-    {dp:2, k:'lasik_hinge_width', l:'Hinge width (mm)', t:'num', only:'Z-LASIK'},
-    {k:'lasik_hinge_position', l:'Hinge position (°)', t:'int', min:0, max:360, only:'Z-LASIK'},
-    {k:'tx_rsb', l:'Residual stromal bed (µm)', t:'int'},
-    {k:'tx_intraop_cx', l:'Intra-op event', t:'sel', opts:CX_INTRA, def:'None'},
-    {k:'tx_comments', l:'Surgery notes', t:'text', wide:1}
-  ]],
-  ['Record status', [
-    {k:'include_flag', l:'Include in analysis', t:'sel', opts:['Include','Exclude'], def:'Include'},
-    {k:'exclude_reason', l:'Exclusion reason', t:'text'},
-    {k:'enh_flag', l:'Enhancement performed', t:'sel', opts:['No','Yes'], def:'No'},
-    {k:'enh_date', l:'Enhancement date', t:'date'},
-    {k:'enh_procedure', l:'Enhancement procedure', t:'text', hint:'For example PRK touch-up or flap lift.'},
-    {k:'enh_reason', l:'Enhancement reason', t:'text'}
-  ]]
-];
-const FORM_VISIT = [
-  {k:'_date', l:'Visit date', t:'date', req:1, hint:'Pre-filled from the surgery date and the nominal interval. Change it to the date the patient actually attended.'},
-  {dp:2, k:'_S', l:'Sphere (D)', t:'num', min:-20, max:20, req:1},
-  {dp:2, k:'_C', l:'Cylinder (D)', t:'num', min:-20, max:20, req:1, hint:'Enter minus or plus form. A plus cylinder is transposed to minus form automatically, so the axis is required.'},
-  {k:'_A', l:'Axis (°)', t:'int', min:0, max:180},
-  {k:'_udva', l:'UDVA', t:'va', req:1},
-  {k:'_cdva', l:'CDVA', t:'va'},
-  {k:'_cx', l:'Complication', t:'sel', opts:CX_POST, def:'None'},
-  {k:'_comments', l:'Notes', t:'text', wide:1}
-];
-
 /* every key the exporter writes when there is no source workbook to preserve */
 const EXPORT_KEYS = ['record_id','patient_id','side','procedure','gender','age_years','surgery_date',
   'surgeon_id','site','device_serial','nomogram_version','study_eye_flag','include_flag','exclude_reason',
@@ -3651,15 +3643,6 @@ function writeEye(e){
 }
 
 /* ---------- form rendering ---------- */
-const blankEye = () => {
-  const b = {tx_target_se:'0.00', tx_target_C:'0.00', tx_adjustment:'0.00', include_flag:'Include',
-             enh_flag:'No', tx_intraop_cx:'None', tx_optical_zone:'6.50'};
-  if(typeof allowedSiteCodes==='function'){
-    const codes = allowedSiteCodes();
-    if(codes && codes.length===1) b.site = codes[0];
-  }
-  return b;
-};
 const entry = {mode:'new', record:'', visit:'m3', errors:{}, values:{}, msg:''};
 
 function fieldHtml(f, key, val, listVals){
@@ -3802,87 +3785,6 @@ function eyeSummary(e){
     </dl></div>`;
 }
 
-function renderEntry(){
-  const V = entry.values;
-  const nErr = Object.keys(entry.errors).length;
-  const fu = state.raw.find(x=>x.id===entry.record);
-  const seg = [['new','New eye'],['followup','Follow-up visit'],['edit','Edit an eye']]
-    .map(([m,t])=>`<button class="segbtn" data-emode="${m}" aria-pressed="${entry.mode===m}">${t}</button>`).join('');
-
-  let sections = '';
-  if(entry.mode==='followup'){
-    const exists = fu && fu.visits[entry.visit];
-    sections =
-      sectionHtml(1,'Choose the eye','Search by patient ID, surgeon or site.',
-        `<div class="fgrid">${recordPicker('Eye record')}</div>${fu?eyeSummary(fu):''}`) +
-      sectionHtml(2,'Choose the visit','A tick means data is already recorded — pick it to edit. The date is filled from the surgery date and can be changed.',
-        `<div class="pillrow chips">${VISITS.map(v=>{
-            const has = fu && fu.visits[v.k];
-            return `<button type="button" class="chip ${has?'has':''}" data-vpick="${v.k}" aria-pressed="${v.k===entry.visit}">
-              ${v.en.replace(' Post','')}${has?'<i>✓</i>':''}</button>`;}).join('')}</div>
-         <input type="hidden" data-f="_visit" value="${entry.visit}">
-         <div class="fgrid" style="margin-top:12px">${fieldsHtml(FORM_VISIT.slice(0,1), V)}</div>`) +
-      sectionHtml(3,'Measurements', exists?`Editing the ${VISITS.find(v=>v.k===entry.visit).en} visit.`:'Manifest refraction and acuity at this visit.',
-        `<div class="fgrid">${fieldsHtml(FORM_VISIT.slice(1,6), V)}</div>`) +
-      sectionHtml(4,'Findings','Anything observed at this visit.',
-        `<div class="fgrid">${fieldsHtml(FORM_VISIT.slice(6), V)}</div>`);
-  } else {
-    const proc = V.procedure || '';
-    sections = (entry.mode==='edit'
-      ? sectionHtml(0,'Choose the eye to edit','Every field below is loaded from the record.',
-          `<div class="fgrid">${recordPicker('Eye record')}</div>${fu?eyeSummary(fu):''}`)
-      : '') +
-      FORM_EYE.map(([sec,fields],i)=>sectionHtml(i+1, sec, SEC_DESC[sec]||'',
-        `<div class="fgrid">${fieldsHtml(fields, V, proc)}</div>`)).join('');
-  }
-
-  const saveLabel = entry.mode==='new' ? 'Add eye'
-    : entry.mode==='edit' ? 'Save changes'
-    : (fu && fu.visits[entry.visit] ? 'Update visit' : 'Save visit');
-
-  const syncLine = (typeof cloud!=='undefined' && cloud.profile && cloud.profile.role!=='viewer' && entry.sync) ?
-      (entry.sync.state==='busy' ? `<div class="syncline">Saving to the database…</div>`
-      : entry.sync.state==='ok' ? `<div class="syncline ok">✓ Saved to the database</div>`
-      : `<div class="syncline bad">Could not reach the database — your entry is kept here; press “Sync to database” when you are back online. (${esc(entry.sync.msg||'')})</div>`) : '';
-  const banner = entry.msg ? `<div class="banner ${entry.msg.bad?'warn':'ok'}">
-      <span>${esc(entry.msg.text)}</span>
-      ${(entry.msg.actions||[]).map(a=>`<button class="btn btn-light btn-sm" data-eact="${esc(a.act)}">${esc(a.label)}</button>`).join('')}
-    </div>` : '';
-  const bannerAll = banner + syncLine;
-  const errbar = nErr ? `<div class="banner warn"><span>${nErr} field${nErr>1?'s':''} need${nErr>1?'':'s'} attention — see the highlighted boxes below.</span></div>` : '';
-
-  $('#gEntry').innerHTML = `
-    ${datalists()}
-    <div class="entryhead">
-      <div><h2>Data entry</h2><p>Records are held in this tab only. Save the data file before you close it.</p></div>
-      <div class="segmented">${seg}</div>
-      <div class="wsbox">
-        <span class="k">Working set</span>
-        <span class="v">${state.raw.length}<small>eyes</small></span>
-        <span class="s ${state.dirty?'dirty':''}">${state.dirty?'● unsaved changes':'all changes saved'}</span>
-      </div>
-    </div>
-    ${errbar}${bannerAll}
-    <div class="formcard">
-      ${sections}
-      <div class="stickyfoot">
-        <span class="req">Fields marked <b>*</b> are required</span>
-        <div class="acts">
-          ${entry.mode==='followup' && fu && fu.visits[entry.visit]
-            ? `<button class="btn btn-light" data-del="${esc(entry.record)}|${entry.visit}">Delete visit</button>`:''}
-          <button class="btn btn-light" id="entryClear">Clear form</button>
-          <button class="btn-go" id="entrySave">${saveLabel}</button>${entry.mode==='edit'&&entry.record?`<button type="button" class="btn" id="entryDeleteEye">Delete this eye…</button>`:''}
-        </div>
-      </div>
-    </div>
-    <div class="savebar">
-      <span>${state.dirty
-        ? 'Entries so far exist only in this browser tab.'
-        : 'Everything is written to a file.'}</span>
-      <button class="btn ${state.dirty?'btn-primary':'btn-light'}" id="entrySaveFile">Save data file (.xlsx)</button>
-    </div>`;
-}
-
 /* why a saved eye is, or is not, part of the current analysis */
 function inclusionNote(e){
   const V = VISITS.find(v=>v.k===state.visit), w = visitWindow(state.visit), why = [];
@@ -3912,249 +3814,870 @@ function savedMsg(e, verb){
     bad: why.length>0};
 }
 
-/* ---------- validation + save ---------- */
+/* ============================================================
+   Data entry — the same fields, checks and layout as the Patient Registry
+   (eye form: refraction tables, keratometry, laser entry and correction;
+    follow-up: every visit of one eye in one grid). A saved record is re-read
+   through the import parser, so the analysis sees it exactly like a file row.
+   ============================================================ */
+const RG_IOP_DEFAULT = 'NCT (air-puff)';
+const RG_IOP_METHODS = ['', 'NCT (air-puff)', 'Goldmann', 'iCare', 'Tono-Pen', 'Corvis ST', 'Other'];
+/* chart lines offered in the acuity list (same list as the Registry) */
+const RG_VA_20 = ['20/12.5','20/16','20/20','20/25','20/32','20/40','20/50','20/63','20/80','20/100','20/125','20/160','20/200'];
+const RG_VA_6  = ['6/4.8','6/6','6/7.5','6/9.5','6/12','6/15','6/19','6/24','6/30','6/60'];
+const RG_VA_LOW = ['CF','HM','LP','NLP'];
+VA_LADDER.Snellen  = [...RG_VA_20, ...RG_VA_LOW];
+VA_LADDER.Snellen6 = [...RG_VA_6, ...RG_VA_LOW];
+VA_LADDER.Auto     = [...RG_VA_20, ...RG_VA_6, ...RG_VA_LOW];
+
+const RR = {t:'num', dp:2, sg:1};                     /* refraction-style number: 2 decimals, signed */
+const RG_EYE_SECTIONS = [
+  ['Surgery', [
+    {k:'procedure', l:'Procedure', t:'sel', opts:['Z-LASIK','CLEAR','PRK','Other'], req:1},
+    {k:'surgery_date', l:'Surgery date', t:'date', req:1},
+    {k:'age_years', l:'Age at surgery', t:'int', min:10, max:99, req:1},
+    {k:'surgeon_id', l:'Surgeon', t:'text', req:1, from:'surgeon'},
+    {k:'device_serial', l:'Device', t:'text', from:'device'},
+    {k:'nomogram_version', l:'Nomogram version', t:'text', from:'nomogram'},
+    {k:'study_eye_flag', l:'Pre-selected study eye', t:'sel', opts:['','Yes','No']}
+  ]],
+  ['Pre-operative', [
+    {k:'pre_date', l:'Assessment date', t:'date', req:1},
+    {k:'pre_S', step:0.25, l:'Sphere (D)', ...RR, min:-20, max:20, req:1},
+    {k:'pre_C', step:0.25, l:'Cylinder (D)', ...RR, min:-20, max:20, req:1},
+    {k:'pre_A', l:'Axis (°)', t:'int', min:0, max:180},
+    {k:'pre_udva', l:'UDVA', t:'va', req:1},
+    {k:'pre_cdva', l:'CDVA', t:'va', req:1},
+    {k:'pre_cyc_S', step:0.25, l:'Cycloplegic sphere (D)', ...RR, min:-20, max:20},
+    {k:'pre_cyc_C', step:0.25, l:'Cycloplegic cylinder (D)', ...RR, min:-20, max:20},
+    {k:'pre_cyc_A', l:'Cycloplegic axis (°)', t:'int', min:0, max:180},
+    {k:'pre_cyc_udva', l:'Cycloplegic UCVA', t:'va'},
+    {k:'pre_cyc_cdva', l:'Cycloplegic BCVA', t:'va'},
+    {k:'pre_ar_S', l:'Auto-refraction sphere (D)', ...RR, min:-25, max:25},
+    {k:'pre_ar_C', l:'Auto-refraction cylinder (D)', ...RR, min:-20, max:20},
+    {k:'pre_ar_A', l:'Auto-refraction axis (°)', t:'int', min:0, max:180},
+    {k:'pre_k1', l:'K1 (D)', t:'num', dp:2, min:30, max:60},
+    {k:'pre_k1_axis', l:'K1 axis (°)', t:'int', min:0, max:180},
+    {k:'pre_k2', l:'K2 (D)', t:'num', dp:2, min:30, max:60},
+    {k:'pre_k2_axis', l:'K2 axis (°)', t:'int', min:0, max:180},
+    {k:'pre_km', l:'Km (D)', t:'num', dp:2, min:30, max:60},
+    {k:'pre_pachy_thin', l:'Pachymetry (µm)', t:'int', min:300, max:800},
+    {k:'pre_q8', l:'Q-value (8 mm)', t:'num', dp:2, min:-3, max:3},
+    {k:'pre_wtw', l:'WTW (mm)', t:'num', dp:1, min:9, max:15},
+    {k:'pre_iop', l:'IOP (mmHg)', t:'num', dp:1, min:1, max:80},
+    {k:'pre_iop_m', l:'IOP method', t:'sel', opts:RG_IOP_METHODS, def:RG_IOP_DEFAULT},
+    {k:'pre_comments', l:'Pre-op notes', t:'text', wide:1}
+  ]],
+  ['Treatment', [
+    {k:'tx_S', l:'Sphere entered (D)', ...RR, min:-20, max:20, req:1},
+    {k:'tx_C', l:'Cylinder entered (D)', ...RR, min:-20, max:20, req:1},
+    {k:'tx_A', l:'Axis entered (°)', t:'int', min:0, max:180},
+    {k:'tx_target_se', l:'Target SEQ (D)', ...RR, min:-6, max:6, req:1, def:'0.00'},
+    {k:'tx_target_C', l:'Target cylinder (D)', ...RR, min:-6, max:6, def:'0.00'},
+    {k:'tx_target_A', l:'Target cylinder axis (°)', t:'int', min:0, max:180},
+    {k:'tx_adjustment', l:'Nomogram adjustment (D)', ...RR, min:-3, max:3},
+    {k:'tx_optical_zone', l:'Optical zone (mm)', t:'num', dp:2, min:4, max:10},
+    {k:'tx_suction_time', l:'Suction time (s)', t:'int', min:0, max:600},
+    {k:'tx_treatment_time', l:'Treatment time (s)', t:'int', min:0, max:600},
+    {k:'tx_power_ant', l:'Anterior (%)', t:'int', min:1, max:200, only:'CLEAR'},
+    {k:'tx_power_post_c', l:'Posterior center (%)', t:'int', min:1, max:200, only:'CLEAR'},
+    {k:'tx_power_post_p', l:'Posterior periphery (%)', t:'int', min:1, max:200, only:'CLEAR'},
+    {k:'clear_cap_thickness', l:'Cap thickness (µm)', t:'int', min:60, max:250, only:'CLEAR'},
+    {k:'clear_cap_diameter', l:'Cap diameter (mm)', t:'num', dp:2, min:5, max:10, only:'CLEAR'},
+    {k:'clear_lent_thickness', l:'Lenticule thickness (µm)', t:'int', min:5, max:250, only:'CLEAR'},
+    {k:'lasik_flap_type', l:'Flap type', t:'sel', opts:['','2D','3D'], only:'Z-LASIK'},
+    {k:'lasik_flap_thickness', l:'Flap thickness (µm)', t:'int', min:60, max:250, only:'Z-LASIK'},
+    {k:'lasik_flap_diameter', l:'Flap diameter (mm)', t:'num', dp:2, min:6, max:11, only:'Z-LASIK'},
+    {k:'lasik_hinge_width', l:'Hinge width (mm)', t:'num', dp:2, min:1, max:8, only:'Z-LASIK'},
+    {k:'lasik_hinge_position', l:'Hinge position (°)', t:'int', min:0, max:360, only:'Z-LASIK'},
+    {k:'tx_rsb', l:'Residual stromal bed (µm)', t:'int', min:100, max:700},
+    {k:'tx_intraop_cx', l:'Intra-op event', t:'sel', opts:CX_INTRA, def:'None'},
+    {k:'tx_comments', l:'Surgery notes', t:'text', wide:1}
+  ]],
+  ['Record status', [
+    {k:'include_flag', l:'Include in analysis', t:'sel', opts:['Include','Exclude'], def:'Include'},
+    {k:'exclude_reason', l:'Exclusion reason', t:'text', free:1},
+    {k:'enh_flag', l:'Enhancement performed', t:'sel', opts:['No','Yes'], def:'No'},
+    {k:'enh_date', l:'Enhancement date', t:'date'},
+    {k:'enh_procedure', l:'Enhancement procedure', t:'text', free:1},
+    {k:'enh_reason', l:'Enhancement reason', t:'text', free:1}
+  ]]
+];
+const RG_EYE_FIELDS = RG_EYE_SECTIONS.flatMap(s=>s[1]);
+const RGE = Object.fromEntries(RG_EYE_FIELDS.map(f=>[f.k,f]));
+/* identification (the Registry takes these from the patient record) */
+const RG_ID_FIELDS = [
+  {k:'site', l:'Site', t:'text', req:1, from:'site'},
+  {k:'patient_id', l:'Patient ID', t:'text', req:1, hint:'De-identified code only — never a name or hospital number.'},
+  {k:'side', l:'Eye', t:'sel', opts:['OD','OS'], req:1},
+  {k:'gender', l:'Sex', t:'sel', opts:['','M','F','Other']}
+];
+const RG_VISIT_FIELDS = [
+  {k:'date', l:'Visit date', t:'date', req:1},
+  {k:'S', l:'Sphere (D)', ...RR, min:-20, max:20, step:0.25},
+  {k:'C', l:'Cylinder (D)', ...RR, min:-20, max:20, step:0.25},
+  {k:'A', l:'Axis (°)', t:'int', min:0, max:180},
+  {k:'udva', l:'UDVA', t:'va', req:1},
+  {k:'cdva', l:'CDVA', t:'va'},
+  {k:'phva', l:'Pin-hole VA', t:'va'},
+  {k:'ou_udva', l:'Binocular UDVA (OU)', t:'va'},
+  {k:'ar_S', l:'AR sphere (D)', ...RR, min:-25, max:25},
+  {k:'ar_C', l:'AR cylinder (D)', ...RR, min:-20, max:20},
+  {k:'ar_A', l:'AR axis (°)', t:'int', min:0, max:180},
+  {k:'iop', l:'IOP (mmHg)', t:'num', dp:1, min:1, max:80},
+  {k:'iop_m', l:'IOP method', t:'sel', opts:RG_IOP_METHODS, def:RG_IOP_DEFAULT},
+  {k:'cx', l:'Complication', t:'sel', opts:CX_POST, def:'None'},
+  {k:'comments', l:'Notes', t:'text', wide:1}
+];
+const RGV = Object.fromEntries(RG_VISIT_FIELDS.map(f=>[f.k,f]));
+
+/* ---------- input checks (identical to the Registry) ---------- */
+function rgNumParse(s){
+  const t = String(s ?? '').trim().replace(/[−–]/g,'-');
+  if(t==='') return {empty:true};
+  if(/[A-Za-z฀-๿]/.test(t)) return {err:'Numbers only — remove the letters'};
+  if(/\s/.test(t)) return {err:'Remove the space inside the number'};
+  const bad = [...new Set(t.replace(/[0-9.,+\-]/g,''))];
+  if(bad.length) return {err:`Remove “${bad.join(' ')}” — numbers only`};
+  if((t.match(/[.,]/g)||[]).length > 1) return {err:'Only one decimal point'};
+  if((t.match(/[+\-]/g)||[]).length > 1 || /.[+\-]/.test(t)) return {err:'One + or − sign, at the start'};
+  if(!/^[+\-]?(\d+([.,]\d*)?|[.,]\d+)$/.test(t)) return {err:'Not a complete number'};
+  const n = Number(t.replace(',','.')); if(!isFinite(n)) return {err:'Not a number'};
+  return {n: n===0 ? 0 : n, dec: (t.split(/[.,]/)[1]||'').replace(/0+$/,'').length};
+}
+const rgNum = s => { const r = rgNumParse(s); return r.n===undefined ? null : r.n; };
+const RG_TXT_NAME = /^[\p{L}\p{M}\p{N} .,'’()\/&#+%_:-]*$/u;
+function rgTextErr(f, raw){
+  if(!raw) return '';
+  if(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(raw)) return 'Contains hidden control characters — retype it';
+  const max = f.max || (f.wide ? 2000 : f.free ? 300 : 80);
+  if(raw.length > max) return `Too long (max ${max} characters)`;
+  if(!f.wide && !f.free && !RG_TXT_NAME.test(raw)){ const b = [...new Set([...raw].filter(c=>!RG_TXT_NAME.test(c)))]; return `Remove “${b.join(' ')}”`; }
+  return '';
+}
+const rgToday = () => { const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+const rgIsoOk = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s||'')) && !isNaN(Date.parse(s+'T00:00:00Z'));
+function rgDateErr(f, raw){
+  if(!raw) return '';
+  if(!rgIsoOk(raw)) return 'Invalid date';
+  if(raw < '1990-01-01') return 'Year looks wrong';
+  if(raw > rgToday()) return 'In the future';
+  return '';
+}
+const rgVaN = () => (state.settings && state.settings.va_notation) || 'Auto';
+function rgVaErr(raw){
+  const N = rgVaN(), v = String(raw).trim().toUpperCase(), low = RG_VA_LOW.includes(v);
+  if((N==='Auto'||N==='Snellen'||N==='Snellen6') && !low && !v.includes('/'))
+    return N==='Snellen6' ? 'Use 6/x (±1–4 letters), or CF, HM, LP, NLP' : N==='Snellen' ? 'Use 20/x (±1–4 letters), or CF, HM, LP, NLP' : 'Use 20/x or 6/x (±1–4 letters), or CF, HM, LP, NLP';
+  if(vaToLogMAR(v, N)===null)
+    return N==='Decimal' ? 'Use a decimal acuity such as 1.0 or 0.8' : N==='logMAR' ? 'Use a logMAR value such as 0.00 or 0.10'
+         : N==='Snellen6' ? 'Use 6/x (±1–4 letters), or CF, HM, LP, NLP' : N==='Snellen' ? 'Use 20/x (±1–4 letters), or CF, HM, LP, NLP' : 'Use 20/x or 6/x (±1–4 letters), or CF, HM, LP, NLP';
+  return '';
+}
+function rgNumCheck(f, raw, E){
+  if(raw==='' || raw===undefined || raw===null || String(raw).trim()===''){ if(f.req) E[f.k]='Required'; return null; }
+  const r = rgNumParse(raw);
+  if(r.err){ E[f.k]=r.err; return null; }
+  const v = r.n;
+  if(f.t==='int' && !Number.isInteger(v)){ E[f.k]='Whole number — no decimals'; return null; }
+  if(f.t==='num' && f.dp!==undefined && r.dec > f.dp){ E[f.k]=`Up to ${f.dp} decimal${f.dp===1?'':'s'}`; return null; }
+  const lo = f.min ?? (f.sg ? undefined : 0);
+  if((lo!==undefined && v<lo) || (f.max!==undefined && v>f.max)){
+    E[f.k] = lo!==undefined && f.max!==undefined ? `Between ${lo} and ${f.max}` : lo!==undefined ? `${lo} or more` : `${f.max} or less`; return null; }
+  if(f.step && Math.abs(v/f.step - Math.round(v/f.step)) > 1e-9){ E[f.k]=`Steps of ${f.step.toFixed(2)} D`; return null; }
+  return f.t==='num' && f.dp!==undefined ? Math.round(v*10**f.dp)/10**f.dp : v;
+}
+/* one field, format only (no "Required") — used live while typing and by the validators */
+function rgFieldErr(f, raw){
+  raw = String(raw ?? '').trim();
+  if(!raw) return '';
+  if(f.t==='num' || f.t==='int'){ const E = {}; rgNumCheck(f, raw, E); return E[f.k] || ''; }
+  if(f.t==='date') return rgDateErr(f, raw);
+  if(f.t==='va') return rgVaErr(raw);
+  if(f.t==='text') return rgTextErr(f, raw);
+  return '';
+}
+function rgFmt(f, v){
+  if(v===''||v===null||v===undefined) return '';
+  const n = rgNum(v);
+  if(n===null) return String(v);
+  if(f.t==='int') return Number.isInteger(n) ? String(n) : String(v);
+  const s = n.toFixed(f.dp ?? 2);
+  return f.sg && n>0 ? '+'+s : s;
+}
+const rgSeq = (S,C) => (S===null||S===undefined||C===null||C===undefined) ? null : S + C/2;
+function rgMinus(S,C,A){ if(C!==null && C!==undefined && C>0) return {S:Math.round(((S??0)+C)*100)/100, C:-C, A: A===null||A===undefined?null:((A+90)%180)}; return {S,C,A:A??null}; }
+const rgF2 = x => x===null||x===undefined||!isFinite(x) ? '–' : (x>0?'+':'')+x.toFixed(2);
+
+/* ---------- validation of one eye (same rules as the Registry) ---------- */
+function rgValidateEye(vals){
+  const E = {}, out = {};
+  for(const f of RG_EYE_FIELDS){
+    if(f.only && vals.procedure!==f.only) continue;
+    const raw = String(vals[f.k] ?? '').trim();
+    if(f.t==='num' || f.t==='int'){ const v=rgNumCheck(f, raw, E); if(v!==null) out[f.k]=v; continue; }
+    if(!raw){ if(f.req) E[f.k]='Required'; continue; }
+    const er = rgFieldErr(f, raw); if(er){ E[f.k]=er; continue; }
+    out[f.k] = f.t==='va' ? raw.toUpperCase().replace(/[−–]/g,'-').replace(/\s+/g,'') : raw;
+  }
+  if(out.pre_date && out.surgery_date && out.pre_date > out.surgery_date) E.pre_date='After the surgery date';
+  if(out.enh_date && out.surgery_date && out.enh_date < out.surgery_date) E.enh_date='Before the surgery date';
+  for(const [c,a] of [['pre_C','pre_A'],['pre_cyc_C','pre_cyc_A'],['pre_ar_C','pre_ar_A'],['tx_C','tx_A'],['tx_target_C','tx_target_A']])
+    if(out[c]!==undefined && out[c]!==0 && out[a]===undefined) E[a]='Axis required when cylinder is not 0';
+  if(out.include_flag==='Exclude' && !out.exclude_reason) E.exclude_reason='Give the reason';
+  if(out.pre_iop===undefined) delete out.pre_iop_m;
+  if(out.enh_flag==='Yes' && !out.enh_date) E.enh_date='Required when enhancement = Yes';
+  for(const p of ['pre_cyc','pre_ar']){
+    const has = ['S','C','A'].filter(x=>out[`${p}_${x}`]!==undefined);
+    if(has.length && (out[p+'_S']===undefined || out[p+'_C']===undefined)) E[p+(out[p+'_S']===undefined?'_S':'_C')]='Enter sphere and cylinder';
+  }
+  /* identification */
+  const site = String(vals.site||'').trim(), pid = String(vals.patient_id||'').trim();
+  if(!site) E.site = 'Required'; else if(!/^[A-Za-z0-9_-]{1,20}$/.test(site)) E.site = 'Letters, digits and - only';
+  if(!pid) E.patient_id = 'Required'; else if(!/^[A-Za-z0-9_-]{1,30}$/.test(pid)) E.patient_id = 'Code only: letters, digits and - (never a name or hospital number)';
+  if(!['OD','OS'].includes(vals.side)) E.side = 'Required';
+  if(Object.keys(E).length) return {E, data:null};
+  for(const p of ['pre','tx','pre_cyc','pre_ar']){
+    if(out[p+'_S']===undefined && out[p+'_C']===undefined) continue;
+    const t = rgMinus(out[p+'_S'], out[p+'_C'], out[p+'_A']??null);
+    out[p+'_S']=t.S; out[p+'_C']=t.C; if(t.A===null) delete out[p+'_A']; else out[p+'_A']=t.A;
+    if(out[p+'_C']===0) delete out[p+'_A'];
+  }
+  if(out.tx_target_C>0){ out.tx_target_C=-out.tx_target_C; out.tx_target_A=(out.tx_target_A+90)%180; }
+  if(!out.tx_target_C) delete out.tx_target_A;
+  if(out.pre_km===undefined && out.pre_k1!==undefined && out.pre_k2!==undefined) out.pre_km = Math.round((out.pre_k1+out.pre_k2)/2*100)/100;
+  if(out.include_flag==='Include') delete out.exclude_reason;
+  return {E, data:out};
+}
+function rgValidateVisit(vals, sdate){
+  const E={}, out={};
+  for(const f of RG_VISIT_FIELDS){
+    const raw = String(vals[f.k] ?? '').trim();
+    if(f.t==='num'||f.t==='int'){ const v=rgNumCheck(f,raw,E); if(v!==null) out[f.k]=v; continue; }
+    if(!raw){ if(f.req) E[f.k]='Required'; continue; }
+    const er = rgFieldErr(f, raw); if(er){ E[f.k]=er; continue; }
+    out[f.k] = f.t==='va' ? raw.toUpperCase().replace(/[−–]/g,'-').replace(/\s+/g,'') : raw;
+  }
+  if(out.iop===undefined) delete out.iop_m;
+  if(out.date && sdate && out.date < sdate) E.date='Before surgery';
+  if(out.C!==undefined && out.C!==0 && out.A===undefined) E.A='Axis needed';
+  const mrHas = ['S','C','A'].some(k=>out[k]!==undefined);          /* manifest is optional (e.g. not measured on day 1) */
+  if(mrHas && out.S===undefined && !E.S) E.S='Enter sphere and cylinder';
+  else if(mrHas && out.C===undefined && !E.C) E.C='Enter sphere and cylinder';
+  const arHas = ['ar_S','ar_C','ar_A'].some(k=>out[k]!==undefined);
+  if(arHas && out.ar_S===undefined) E.ar_S='Enter sphere and cylinder';
+  else if(arHas && out.ar_C===undefined) E.ar_C='Enter sphere and cylinder';
+  if(out.ar_C!==undefined && out.ar_C!==0 && out.ar_A===undefined) E.ar_A='Axis needed';
+  if(Object.keys(E).length) return {E, data:null};
+  if(mrHas){ const t = rgMinus(out.S, out.C, out.A??null); out.S=t.S; out.C=t.C; if(t.A===null || out.C===0) delete out.A; else out.A=t.A; }
+  if(arHas){ const a = rgMinus(out.ar_S, out.ar_C, out.ar_A??null); out.ar_S=a.S; out.ar_C=a.C; if(a.A===null || out.ar_C===0) delete out.ar_A; else out.ar_A=a.A; }
+  if(sdate && out.date) out.days = Math.round((Date.parse(out.date+'T00:00:00Z') - Date.parse(sdate+'T00:00:00Z'))/86400000);
+  out.cx = out.cx || 'None';
+  return {E, data:out};
+}
+const rgVisitTouched = v => RG_VISIT_FIELDS.some(f => f.k==='date' || f.k==='iop_m' ? false : f.k==='cx' ? (v.cx||'None')!=='None' : String(v[f.k]||'')!=='');
+
+/* ---------- derived values, live while typing ---------- */
+function rgToPV(S,C,A){ const a=(A||0)*Math.PI/180; return {M:S+C/2, J0:-C/2*Math.cos(2*a), J45:-C/2*Math.sin(2*a)}; }
+function rgFromPV(v){
+  const C = -2*Math.hypot(v.J0, v.J45);
+  let A = Math.atan2(v.J45, v.J0)*90/Math.PI; A = ((A%180)+180)%180;
+  const r = x => Math.round(x*100)/100;
+  return {S:r(v.M - C/2), C:r(C), A: Math.abs(C)<0.005 ? null : (Math.round(A)%180)||180, SE:r(v.M)};
+}
+function rgLaserCorrection(V){
+  const n = k => rgNum(V[k]);
+  if(n('tx_S')===null || n('tx_C')===null) return null;
+  const m = rgMinus(n('tx_S'), n('tx_C'), n('tx_A'));
+  const tC = n('tx_target_C') ?? 0, tSE = n('tx_target_se') ?? 0;
+  const t = rgMinus(tSE - tC/2, tC, n('tx_target_A') ?? m.A ?? 0);
+  const adj = n('tx_adjustment') ?? 0;
+  const pm = rgToPV(m.S, m.C, m.A), pt = rgToPV(t.S, t.C, t.A);
+  return rgFromPV({M: pm.M - pt.M + adj, J0: pm.J0 - pt.J0, J45: pm.J45 - pt.J45});
+}
+function rgDerived(V){
+  const n = k => rgNum(V[k]);
+  const k1=n('pre_k1'), k2=n('pre_k2');
+  const km = k1!==null && k2!==null ? Math.round((k1+k2)/2*100)/100 : null;
+  let rsb = null;
+  if(V.procedure==='CLEAR'){ const p=n('pre_pachy_thin'), c=n('clear_cap_thickness'), l=n('clear_lent_thickness'); if(p!==null && c!==null && l!==null) rsb = p - c - l; }
+  const tC = n('tx_target_C') ?? 0, tSE = n('tx_target_se');
+  const k2ax = n('pre_k2_axis') ?? (n('pre_k1_axis')!==null ? (n('pre_k1_axis')+90)%180 || 180 : null);
+  const kcyl = k1!==null && k2!==null ? Math.round((k2-k1)*100)/100 : null;
+  return {km, rsb, preSE:rgSeq(n('pre_S'), n('pre_C')), txSE:rgSeq(n('tx_S'), n('tx_C')), tS: tSE!==null ? tSE - tC/2 : null,
+          lc: rgLaserCorrection(V), cycSE: rgSeq(n('pre_cyc_S'), n('pre_cyc_C')), arSE: rgSeq(n('pre_ar_S'), n('pre_ar_C')),
+          kcyl, kax: kcyl!==null && k2ax!==null ? k2ax : null};
+}
+/* laser entry follows the pre-op manifest unless the user types in it */
+const RG_TXFILL_KEY = 'roa_txfill';
+const RG_TXFILL = {copy:'Copy pre-op manifest', manual:'Type it in'};
+function rgTxFillDefault(){ try{ const v=localStorage.getItem(RG_TXFILL_KEY); return RG_TXFILL[v]?v:'copy'; }catch(_){ return 'copy'; } }
+function rgApplyAutos(V){
+  const A = entry.auto || (entry.auto = {rsb:true, k2ax:true});
+  if((entry.txfill||'copy')!=='manual'){
+    const S0=rgNum(V.pre_S), C0=rgNum(V.pre_C);
+    if(S0!==null || C0!==null || V.pre_A){ V.tx_S = S0===null?'':rgFmt(RGE.tx_S, S0); V.tx_C = C0===null?'':rgFmt(RGE.tx_C, C0); V.tx_A = V.pre_A ?? ''; }
+  }
+  const d = rgDerived(V);
+  if(A.rsb && V.procedure==='CLEAR' && d.rsb!==null) V.tx_rsb = String(d.rsb);
+  if(A.k2ax && rgNum(V.pre_k1_axis)!==null) V.pre_k2_axis = String((rgNum(V.pre_k1_axis)+90)%180 || 180);
+  return d;
+}
+
+/* ---------- workbook row helpers ---------- */
+function rgEnsureKey(k){
+  const src = ensureSrc();
+  if(src.keys.includes(k)) return src.keys.indexOf(k);
+  src.keys.push(k);
+  src.head.forEach((h,i)=>h.push(i===src.head.length-1 ? k.replace(/_/g,' ') : null));
+  src.rows.forEach(r=>r.push(null));
+  return src.keys.length-1;
+}
+function rgRowObj(e){
+  const src = ensureSrc(), r = (e && e._r!==undefined) ? src.rows[e._r] : null, o = {};
+  if(r) src.keys.forEach((k,i)=>{ if(k) o[k] = r[i]; });
+  return o;
+}
+function rgStr(f, v){
+  if(v===null || v===undefined || v==='') return '';
+  if(f && f.t==='date'){ if(v instanceof Date) return ymd(v); const d = excelDate(v); return d ? ymd(d) : String(v); }
+  if(v instanceof Date) return ymd(v);
+  if(f && (f.t==='num' || f.t==='int') && typeof v==='number') return rgFmt(f, v);
+  return String(v);
+}
+const rgIso = d => d instanceof Date ? ymd(d) : (d ? (excelDate(d) ? ymd(excelDate(d)) : String(d)) : '');
+/* the import parser reads the row, so a saved record is exactly what a file row would give */
+function rgReparse(row){
+  const src = ensureSrc();
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([src.keys, row.map(c=> c instanceof Date ? ymd(c) : c)]), 'Data');
+  const keep = readSettings, S = Object.assign({va_notation:'Auto', cyl_convention:'Minus', vertex:12, clinic:'', version:''}, state.settings||{}, {cyl_convention:'Minus'});
+  readSettings = () => S;
+  try{ const p = parseWorkbook(wb); return {e: p.eyes[0] || null, qc: (p.qc||[]).filter(q=>q.severity==='ERROR')}; }
+  finally{ readSettings = keep; }
+}
+function rgStore(e0, row, isNew){
+  const src = ensureSrc();
+  const {e, qc} = rgReparse(row);
+  if(!e){ return {err: qc.length ? qc.map(q=>q.message).join(' · ') : 'The record could not be read back.'}; }
+  if(isNew){ e._r = src.rows.length; src.rows.push(row); state.raw.push(e); }
+  else{ e._r = e0._r; src.rows[e0._r] = row; const i = state.raw.indexOf(e0); state.raw[i>=0?i:state.raw.length] = e; }
+  state.dirty = true; state.modifiedSinceImport = true;
+  if(typeof autoSync==='function') autoSync(e);
+  return {e};
+}
+
+/* ---------- rendering ---------- */
+function rgInput(f, val, extra='', id){
+  id = id || 'ent_'+f.k;
+  const v = (f.t==='num'||f.t==='int') ? rgFmt(f, val ?? f.def ?? '') : (val ?? f.def ?? '');
+  if(f.t==='sel') return `<select id="${id}" data-f="${f.k}" ${extra}>${f.opts.map(o=>`<option value="${esc(o)}" ${String(v)===o?'selected':''}>${esc(o||'—')}</option>`).join('')}</select>`;
+  if(f.t==='date') return `<input type="date" id="${id}" data-f="${f.k}" value="${esc(v)}" ${extra}>`;
+  if(f.t==='va') return `<div class="va-combo" data-va-wrap><input type="text" class="rg-va" id="${id}" data-f="${f.k}" data-va-combo value="${esc(v)}" autocomplete="off" spellcheck="false" placeholder="${rgVaN()==='Snellen6'?'6/…':rgVaN()==='Decimal'?'1.0':rgVaN()==='logMAR'?'0.00':'20/…'}" ${extra}><button type="button" class="va-toggle" data-va-toggle tabindex="-1" aria-label="Choose visual acuity">▾</button><div class="va-menu" hidden></div></div>`;
+  if(f.wide) return `<textarea id="${id}" data-f="${f.k}" rows="2" ${extra}>${esc(v)}</textarea>`;
+  if(f.from) return `<input type="text" id="${id}" data-f="${f.k}" value="${esc(v)}" list="dl_${f.from}" autocomplete="off" ${extra}>`;
+  const num = f.t==='num'||f.t==='int';
+  return `<input type="text" ${num?`inputmode="decimal" class="rg-num" data-rgn="${f.t}"`:''} id="${id}" data-f="${f.k}" value="${esc(v)}" ${extra}>`;
+}
+const RG_UNIT = /\s*\(([^)]*)\)\s*$/;
+function rgField(f, V, note){
+  const err = entry.errors[f.k], m = f.l.match(RG_UNIT), name = m ? f.l.replace(RG_UNIT,'') : f.l;
+  return `<div class="ff${f.wide?' wide':''}${err?' bad':''}"><label for="ent_${f.k}">${esc(name)}${m?` <i>${esc(m[1])}</i>`:''}${f.req?' <b>*</b>':''}</label>
+    ${rgInput(f, V[f.k])}${note?`<span class="rg-note" id="n_${f.k}">${note}</span>`:''}${err?`<span class="fe">${esc(err)}</span>`:''}</div>`;
+}
+function rgRowField(f, V, note){
+  const err = entry.errors[f.k], m = f.l.match(RG_UNIT), name = m ? f.l.replace(RG_UNIT,'') : f.l;
+  return `<div class="ff rg-rf${err?' bad':''}"><label for="ent_${f.k}">${esc(name)}${f.req?' <b>*</b>':''}</label>
+    <div class="rg-ri">${rgInput(f, V[f.k])}${m?`<span class="rg-u">${esc(m[1])}</span>`:''}</div>
+    ${note?`<span class="rg-note" id="n_${f.k}">${note}</span>`:''}${err?`<span class="fe">${esc(err)}</span>`:''}</div>`;
+}
+const rgDiff = (a, b, what, pre='') => a===null||b===null ? '' : `${pre}SEQ ${a-b>=0?'+':''}${(a-b).toFixed(2)} vs ${what}`;
+function rgLcCells(lc){
+  const c = (id, v, t) => `<td class="rg-calc" id="${id}">${v===null||v===undefined?'–':t?esc(String(v)):rgF2(v)}</td>`;
+  return lc ? c('lc_S', lc.S)+c('lc_C', lc.C)+c('lc_A', lc.A===null?'–':lc.A, 1)+c('lc_SE', lc.SE) : c('lc_S')+c('lc_C')+c('lc_A')+c('lc_SE');
+}
+function rgK2Note(){
+  if(!entry.auto || !entry.auto.k2ax) return `K2 axis typed in · <button type="button" class="rg-link" data-rgauto="k2ax">use K1 axis + 90°</button>`;
+  return 'K2 axis = K1 axis + 90° (type to change).';
+}
+function rgRsbNote(V){
+  if(V.procedure!=='CLEAR') return '';
+  return entry.auto && entry.auto.rsb ? 'Auto: pachymetry − cap − lenticule' : `Typed in · <button type="button" class="rg-link" data-rgauto="rsb">use auto</button>`;
+}
+function rgEyeFormHtml(V){
+  const E = entry.errors, proc = V.procedure || '';
+  const d = rgApplyAutos(V);
+  const cell = (k, extra='') => `<td class="${E[k]?'bad':''}">${rgInput(RGE[k], V[k], extra)}${E[k]?`<span class="fe">${esc(E[k])}</span>`:''}</td>`;
+  const out = (id, v) => `<td class="rg-calc" id="${id}">${v===null||v===undefined?'–':rgF2(v)}</td>`;
+  const auto = (entry.txfill||'copy')!=='manual';
+  const geometry = proc==='CLEAR' ? ['clear_cap_thickness','clear_cap_diameter','clear_lent_thickness','tx_rsb']
+                 : proc==='Z-LASIK' ? ['lasik_flap_type','lasik_flap_thickness','lasik_flap_diameter','lasik_hinge_width','lasik_hinge_position','tx_rsb']
+                 : ['tx_rsb'];
+  const idFields = RG_ID_FIELDS.map(f=>({...f, l: f.k==='patient_id'?'Patient ID':f.l}));
+  const pre = `
+    <div class="rg-pd"><label for="ent_pre_date">Assessment date <b>*</b></label><div class="ff rg-pdbox${E.pre_date?' bad':''}">${rgInput(RGE.pre_date, V.pre_date)}${E.pre_date?`<span class="fe">${esc(E.pre_date)}</span>`:''}</div></div>
+    <h5 class="rg-sub">Refraction</h5>
+    <div class="rg-tw"><table class="rg-rx">
+      <thead><tr><th></th><th>Sphere <i>D</i></th><th>Cylinder <i>D</i></th><th>Axis <i>°</i></th><th>SEQ <i>D</i></th><th class="rg-gap"></th><th>UCVA <i>UDVA</i></th><th>BCVA <i>CDVA</i></th></tr></thead>
+      <tbody><tr><th scope="row">Manifest <b>*</b></th>${cell('pre_S')}${cell('pre_C')}${cell('pre_A')}${out('c_preSE', d.preSE)}<td class="rg-gap"></td>${cell('pre_udva')}${cell('pre_cdva')}</tr>
+        <tr><th scope="row">Cycloplegic</th>${cell('pre_cyc_S')}${cell('pre_cyc_C')}${cell('pre_cyc_A')}${out('c_cycSE', d.cycSE)}<td class="rg-gap"></td>${cell('pre_cyc_udva')}${cell('pre_cyc_cdva')}</tr>
+        <tr><th scope="row">Auto-refraction</th>${cell('pre_ar_S')}${cell('pre_ar_C')}${cell('pre_ar_A')}${out('c_arSE', d.arSE)}<td class="rg-gap"></td><td colspan="2" class="rg-muted" id="c_arD">${rgDiff(d.arSE, d.preSE, 'manifest')}</td></tr></tbody></table></div>
+    <div class="rg-note" id="c_cycD">${rgDiff(d.cycSE, d.preSE, 'manifest', 'Cycloplegic ')}</div>
+    <h5 class="rg-sub">Keratometry &amp; pachymetry</h5>
+    <div class="rg-kp"><div><div class="rg-tw"><table class="rg-rx rg-kt">
+      <thead><tr><th></th><th>Power <i>D</i></th><th>Axis <i>°</i></th></tr></thead>
+      <tbody><tr><th scope="row">K1 <i>flat</i></th>${cell('pre_k1')}${cell('pre_k1_axis')}</tr>
+        <tr><th scope="row">K2 <i>steep</i></th>${cell('pre_k2')}${cell('pre_k2_axis')}</tr>
+        <tr><th scope="row">Km</th>${cell('pre_km', `placeholder="${d.km!==null?d.km.toFixed(2):''}"`)}<td class="rg-calc rg-small" id="n_km">${d.km!==null&&!V.pre_km?'auto':'blank = (K1+K2)/2'}</td></tr>
+        <tr class="rg-ref"><th scope="row">Corneal astig.</th><td class="rg-calc" id="c_kcyl">${d.kcyl===null?'–':rgF2(d.kcyl)}</td><td class="rg-calc" id="c_kax">${d.kax===null?'–':'× '+d.kax}</td></tr></tbody></table></div>
+      <div class="rg-note" id="n_k2ax">${rgK2Note()}</div></div>
+      <div class="fgrid">${['pre_pachy_thin','pre_q8','pre_wtw','pre_iop','pre_iop_m'].map(k=>rgField(RGE[k], V)).join('')}${rgField(RGE.pre_comments, V)}</div></div>
+    <p class="rg-note">Plus cylinder is changed to minus form when you save. ↑/↓ change refraction by 0.25 D.</p>`;
+  const surg = `
+    <div class="fgrid">${['procedure','surgery_date','age_years'].map(k=>rgField(RGE[k], V)).join('')}
+      ${fieldsHtml([{k:'surgeon_id', l:'Surgeon', t:'text', req:1, from:'surgeon'}], V, proc)}
+      ${['device_serial','nomogram_version','study_eye_flag'].map(k=>rgField(RGE[k], V)).join('')}</div>
+    <h5 class="rg-sub">Treatment</h5>
+    <div class="rg-tw"><table class="rg-rx">
+      <thead><tr><th></th><th>Sphere <i>D</i></th><th>Cylinder <i>D</i></th><th>Axis <i>°</i></th><th>SEQ <i>D</i></th><th class="rg-gap"></th><th colspan="2"></th></tr></thead>
+      <tbody>
+        <tr class="rg-ref"><th scope="row">Pre-op manifest</th><td class="rg-calc" id="r_S">${rgF2(rgNum(V.pre_S))}</td><td class="rg-calc" id="r_C">${rgF2(rgNum(V.pre_C))}</td><td class="rg-calc" id="r_A">${esc(V.pre_A||'–')}</td>${out('r_SE', d.preSE)}<td class="rg-gap"></td>
+          <td colspan="2"><label class="rg-muted" for="rg_txfill">Fill laser entry</label> <select id="rg_txfill">${Object.entries(RG_TXFILL).map(([k,l])=>`<option value="${k}" ${(entry.txfill||'copy')===k?'selected':''}>${l}</option>`).join('')}</select></td></tr>
+        <tr class="${auto?'rg-auto':''}"><th scope="row">Entered in laser <b>*</b></th>${cell('tx_S')}${cell('tx_C')}${cell('tx_A')}${out('c_txSE', d.txSE)}<td class="rg-gap"></td><td colspan="2"></td></tr>
+        <tr><th scope="row">Target</th><td class="rg-calc" id="c_tS" title="Target sphere = target SEQ − cylinder ÷ 2">${rgF2(d.tS)}</td>${cell('tx_target_C')}${cell('tx_target_A')}${cell('tx_target_se')}<td class="rg-gap"></td><td colspan="2"></td></tr>
+        <tr class="rg-adj"><th scope="row">Adjustment</th>${cell('tx_adjustment')}<td class="rg-calc">0.00</td><td class="rg-calc">–</td>${out('c_adjSE', rgNum(V.tx_adjustment))}<td class="rg-gap"></td>
+          <td colspan="2" class="rg-muted">${proc==='CLEAR'?'nomogram sphere adjustment · cylinder 0.0':'sphere adjustment'}</td></tr>
+        <tr class="rg-lc"><th scope="row">Laser correction</th>${rgLcCells(d.lc)}<td class="rg-gap"></td><td colspan="2" class="rg-muted">= entered − target + adjustment<br>compare with “Total Correction” on the laser</td></tr>
+      </tbody></table></div>
+    <p class="rg-note">${auto?'Laser entry follows the pre-op manifest; typing in it switches to “Type it in”.':'Choose “Copy pre-op manifest” to fill the laser entry automatically.'}</p>
+    <h5 class="rg-sub">Treatment parameters</h5>
+    <div class="rg-cols3">
+      <div><h6>Laser</h6>${['tx_optical_zone','tx_suction_time','tx_treatment_time'].map(k=>rgRowField(RGE[k], V)).join('')}
+        ${proc==='CLEAR'?`<h6>Power settings · laser power</h6>${['tx_power_ant','tx_power_post_c','tx_power_post_p'].map(k=>rgRowField(RGE[k], V)).join('')}`:''}</div>
+      <div><h6>${proc==='CLEAR'?'Cap &amp; lenticule':proc==='Z-LASIK'?'Flap':'Stroma'}</h6>${geometry.map(k=>rgRowField(RGE[k], V, k==='tx_rsb'?rgRsbNote(V):'')).join('')}</div>
+      <div><h6>Events</h6>${rgRowField(RGE.tx_intraop_cx, V)}
+        <div class="ff${E.tx_comments?' bad':''}">${rgInput(RGE.tx_comments, V.tx_comments, 'placeholder="Surgery notes"')}${E.tx_comments?`<span class="fe">${esc(E.tx_comments)}</span>`:''}</div></div>
+    </div>`;
+  const status = `<div class="fgrid">${['include_flag','exclude_reason','enh_flag','enh_date','enh_procedure','enh_reason'].map(k=>rgField(RGE[k], V)).join('')}</div>`;
+  return sectionHtml(entry.mode==='edit'?2:1, 'Identification', 'Who this eye belongs to. The patient ID must be de-identified.', `<div class="fgrid">${fieldsHtml(idFields, V, proc)}</div>`) +
+    sectionHtml(entry.mode==='edit'?3:2, 'Pre-op', 'Refraction, acuity, keratometry and biometry on the day of assessment.', pre) +
+    sectionHtml(entry.mode==='edit'?4:3, 'Surgery', 'What was entered into the laser, the target and the treatment settings.', surg) +
+    sectionHtml(entry.mode==='edit'?5:4, 'Record status', 'Whether this eye counts towards the audit.', status);
+}
+
+/* ---------- follow-up grid ---------- */
+function rgVisitCols(e){
+  const o = rgRowObj(e), cols = {};
+  for(const V of VISITS){
+    const c = {};
+    for(const f of RG_VISIT_FIELDS){ const v = o[`${V.k}_${f.k}`]; if(v!==null && v!==undefined && v!=='') c[f.k] = rgStr(f, v); }
+    if(!c.cx) c.cx = 'None';
+    cols[V.k] = c;
+  }
+  return cols;
+}
+function rgHadVisit(e, code){ return !!(e && e.visits && e.visits[code]) || Object.entries(rgRowObj(e)).some(([k,v])=>k.startsWith(code+'_') && v!==null && v!==undefined && v!==''); }
+function rgGridHtml(e){
+  if(entry.colsFor!==e.id || !entry.cols){ entry.cols = rgVisitCols(e); entry.colsFor = e.id; entry.vaOk = rgVaSeed(entry.cols); }
+  const C = entry.cols, ERR = entry.gridErr || {}, o = rgRowObj(e);
+  const sd = rgIso(e.sdate);
+  const suggest = k => sd ? ymd(addDays(new Date(sd+'T00:00:00Z'), VISITS.find(v=>v.k===k).days)) : '';
+  const dm = iso => iso ? iso.slice(8,10)+'/'+iso.slice(5,7) : '';
+  const head = VISITS.map(V=>{ const [lo,hi]=visitWindow(V.k);
+    return `<th class="rg-vc${entry.focus===V.k?' on':''}" data-col="${V.k}"><div class="rg-vt">${esc(V.en)}</div><div class="rg-muted">${sd?`${dm(ymd(addDays(new Date(sd+'T00:00:00Z'),lo)))}–${dm(ymd(addDays(new Date(sd+'T00:00:00Z'),hi)))}`:''}</div></th>`; }).join('');
+  const dash = v => v===undefined||v===null||v==='' ? '–' : String(v);
+  const n = k => { const v=o[k]; return v===null||v===undefined||v===''?null:Number(v); };
+  const pre = {date: o.pre_date ? rgStr({t:'date'}, o.pre_date) : '–', days:'', S:rgF2(n('pre_S')), C:rgF2(n('pre_C')), A:dash(o.pre_A), SEQ:rgF2(rgSeq(n('pre_S'),n('pre_C'))),
+    udva:dash(o.pre_udva), cdva:dash(o.pre_cdva), phva:'–', ou_udva:'–', ar_S:rgF2(n('pre_ar_S')), ar_C:rgF2(n('pre_ar_C')), ar_A:dash(o.pre_ar_A),
+    arSEQ:rgF2(rgSeq(n('pre_ar_S'),n('pre_ar_C'))), iop:dash(o.pre_iop), iop_m:dash(o.pre_iop_m), cx:'', comments:''};
+  const other = state.raw.find(x=>x.patient===e.patient && x.id!==e.id);
+  const ouOther = k => { if(!other) return ''; const v = rgRowObj(other)[`${k}_ou_udva`]; return v ? String(v) : ''; };
+  const rows = [['date','Visit date'],['days','Days after surgery'],
+    ['_','Manifest refraction'],['S','Sphere (D)'],['C','Cylinder (D)'],['A','Axis (°)'],['SEQ','SEQ (D)'],
+    ['_','Visual acuity'],['udva','UDVA'],['cdva','CDVA'],['phva','Pin-hole VA'],['ou_udva','Binocular UDVA (OU)'],
+    ['_','Auto-refraction'],['ar_S','Sphere (D)'],['ar_C','Cylinder (D)'],['ar_A','Axis (°)'],['arSEQ','SEQ (D)'],
+    ['_','IOP'],['iop','IOP (mmHg)'],['iop_m','Method'],
+    ['_','Other'],['cx','Complication'],['comments','Notes']];
+  const days = (v) => { if(!rgIsoOk(v.date) || !sd) return null; return Math.round((Date.parse(v.date+'T00:00:00Z')-Date.parse(sd+'T00:00:00Z'))/86400000); };
+  const body = rows.map(([k,l], ri)=>{
+    if(k==='_') return `<tr class="rg-sec"><th colspan="${VISITS.length+2}">${esc(l)}</th></tr>`;
+    const cells = VISITS.map((V, ci)=>{
+      const v = C[V.k], err = ERR[V.k] && ERR[V.k][k];
+      let inner;
+      if(k==='days'){ const dd = days(v), [lo,hi]=visitWindow(V.k); inner = `<span class="rg-calc${dd!==null&&(dd<lo||dd>hi)?' rg-warnc':''}" id="d_${V.k}">${dd===null?'–':dd+' d'}</span>`; }
+      else if(k==='SEQ'){ const s=rgSeq(rgNum(v.S), rgNum(v.C)); inner = `<span class="rg-calc" id="q_${V.k}">${s===null?'–':rgF2(s)}</span>`; }
+      else if(k==='arSEQ'){ const s=rgSeq(rgNum(v.ar_S), rgNum(v.ar_C)); inner = `<span class="rg-calc" id="qa_${V.k}">${s===null?'–':rgF2(s)}</span>`; }
+      else { const f = RGV[k];
+        let extra = `data-v="${V.k}" data-r="${ri}" data-c="${ci}"` + (k==='date' && !v.date ? ` placeholder="${esc(suggest(V.k))}" data-suggest="${suggest(V.k)}"` : '');
+        if(k==='ou_udva' && ouOther(V.k)) extra += ` title="Other eye: ${esc(ouOther(V.k))}"`;
+        inner = rgInput({...f, wide:false}, v[k], extra, `rv_${V.k}_${k}`);
+        if(k==='ou_udva' && ouOther(V.k)) inner = inner.replace(/placeholder="[^"]*"/, `placeholder="${esc(ouOther(V.k))}"`); }
+      return `<td class="rg-vc${entry.focus===V.k?' on':''}${err?' bad':''}" data-col="${V.k}">${inner}${err?`<span class="fe">${esc(err)}</span>`:''}</td>`;
+    }).join('');
+    const req = RGV[k] && RGV[k].req ? ' <b>*</b>' : '';
+    return `<tr><th scope="row">${esc(l)}${req}</th><td class="rg-pre">${esc(String(pre[k]))}</td>${cells}</tr>`;
+  }).join('');
+  return `<div class="rg-tw rg-fuw"><table class="rg-fu">
+      <thead><tr><th></th><th class="rg-pre"><div class="rg-vt">Pre-op</div><div class="rg-muted">reference</div></th>${head}</tr></thead>
+      <tbody>${body}</tbody>
+      <tfoot><tr><th></th><td class="rg-pre"></td>${VISITS.map(V=>`<td class="rg-vc">${rgHadVisit(e, V.k)?`<button type="button" class="rg-link rg-dang" data-rgdelv="${V.k}">Delete visit</button>`:''}</td>`).join('')}</tr></tfoot>
+    </table></div>
+    <p class="rg-note">Fill one visit column at a time: Tab and Enter move down the column. UDVA is required; the manifest refraction can be left blank (e.g. day 1). Binocular UDVA is one reading for both eyes; the grey value is what the other eye's record holds. The date fills in with the planned day as soon as you type in a visit. Only visits with values are saved.</p>`;
+}
+
+function renderEntry(){
+  const V = entry.values;
+  const nErr = Object.keys(entry.errors).length + Object.values(entry.gridErr||{}).reduce((n,o)=>n+Object.keys(o).length,0);
+  const fu = state.raw.find(x=>x.id===entry.record);
+  const seg = [['new','New eye'],['followup','Follow-up visits'],['edit','Edit an eye']]
+    .map(([m,t])=>`<button class="segbtn" data-emode="${m}" aria-pressed="${entry.mode===m}">${t}</button>`).join('');
+  let sections = '';
+  if(entry.mode==='followup'){
+    sections = sectionHtml(1,'Choose the eye','Search by patient ID, surgeon or site.',
+        `<div class="fgrid">${recordPicker('Eye record')}</div>${fu?eyeSummary(fu):''}`) +
+      (fu ? sectionHtml(2,'Follow-up','Every visit of this eye in one grid — the same rows as the Patient Registry.', rgGridHtml(fu)) : '');
+  } else {
+    sections = (entry.mode==='edit'
+      ? sectionHtml(1,'Choose the eye to edit','Every field below is loaded from the record.',
+          `<div class="fgrid">${recordPicker('Eye record')}</div>${fu?eyeSummary(fu):''}`) : '') +
+      (entry.mode==='edit' && !fu ? '' : rgEyeFormHtml(V));
+  }
+  const saveLabel = entry.mode==='new' ? 'Add eye' : entry.mode==='edit' ? 'Save changes' : 'Save follow-up';
+  const syncLine = (typeof cloud!=='undefined' && cloud.profile && cloud.profile.role!=='viewer' && entry.sync) ?
+      (entry.sync.state==='busy' ? `<div class="syncline">Saving to the database…</div>`
+      : entry.sync.state==='ok' ? `<div class="syncline ok">✓ Saved to the database</div>`
+      : `<div class="syncline bad">Could not reach the database — your entry is kept here; press “Sync to database” when you are back online. (${esc(entry.sync.msg||'')})</div>`) : '';
+  const banner = entry.msg ? `<div class="banner ${entry.msg.bad?'warn':'ok'}">
+      <span>${esc(entry.msg.text)}</span>
+      ${(entry.msg.actions||[]).map(a=>`<button class="btn btn-light btn-sm" data-eact="${esc(a.act)}">${esc(a.label)}</button>`).join('')}
+    </div>` : '';
+  const errbar = nErr ? `<div class="banner warn"><span>${nErr} field${nErr>1?'s':''} need${nErr>1?'':'s'} attention — see the highlighted boxes below.</span></div>` : '';
+  const canSave = entry.mode==='new' || fu;
+  $('#gEntry').innerHTML = `
+    ${datalists()}
+    <div class="entryhead">
+      <div><h2>Data entry</h2><p>Same fields and checks as the Patient Registry. Records are held in this tab only — save the data file before you close it.</p></div>
+      <div class="segmented">${seg}</div>
+      <div class="wsbox">
+        <span class="k">Working set</span>
+        <span class="v">${state.raw.length}<small>eyes</small></span>
+        <span class="s ${state.dirty?'dirty':''}">${state.dirty?'● unsaved changes':'all changes saved'}</span>
+      </div>
+    </div>
+    ${errbar}${banner}${syncLine}
+    <div class="formcard rg" id="rgForm" data-mode="${entry.mode}">
+      ${sections}
+      <div class="stickyfoot">
+        <span class="req">Fields marked <b>*</b> are required</span>
+        <div class="acts">
+          <button class="btn btn-light" id="entryClear">Clear form</button>
+          ${canSave?`<button class="btn-go" id="entrySave">${saveLabel}</button>`:''}${entry.mode==='edit'&&entry.record?`<button type="button" class="btn" id="entryDeleteEye">Delete this eye…</button>`:''}
+        </div>
+      </div>
+    </div>
+    <div class="savebar">
+      <span>${state.dirty ? 'Entries so far exist only in this browser tab.' : 'Everything is written to a file.'}</span>
+      <button class="btn ${state.dirty?'btn-primary':'btn-light'}" id="entrySaveFile">Save data file (.xlsx)</button>
+    </div>`;
+  if(entry.mode==='followup' && entry.focus){ const f = $(`#rv_${entry.focus}_S`); if(f && entry.focusNow){ entry.focusNow = false; f.focus(); f.scrollIntoView({block:'nearest', inline:'center'}); } }
+}
+
+/* ---------- save ---------- */
+const isoDate = d => (d instanceof Date) ? ymd(d) : (d||'');
 function collectForm(){
   const out = {};
-  $$('#gEntry [data-f]').forEach(el=>{ out[el.getAttribute('data-f')] = el.value; });
+  $$('#gEntry [data-f]').forEach(el=>{ if(!el.dataset.v) out[el.getAttribute('data-f')] = el.value; });
   return out;
 }
-function checkField(f, key, raw, errors){
-  const v = String(raw ?? '').trim();
-  if(f.req && v===''){ errors[key] = 'Required'; return null; }
-  if(v==='') return null;
-  if(f.t==='num'||f.t==='int'){
-    let n = Number(v);
-    if(f.dp && isFinite(n)) n = Math.round(n*100)/100;
-    if(!isFinite(n)){ errors[key]='Must be a number'; return null; }
-    if(f.t==='int' && !Number.isInteger(n)){ errors[key]='Whole number only'; return null; }
-    if(f.min!==undefined && n<f.min){ errors[key]=`Minimum ${f.min}`; return null; }
-    if(f.max!==undefined && n>f.max){ errors[key]=`Maximum ${f.max}`; return null; }
-    return n;
-  }
-  if(f.t==='date'){ const d = excelDate(v); if(!d){ errors[key]='Invalid date'; return null; } return d; }
-  if(f.t==='va'){
-    const N = (state.settings&&state.settings.va_notation) || 'Snellen';
-    if(vaToLogMAR(v,N)===null){
-      errors[key] = N==='Auto'
-        ? 'Invalid VA. Auto-detect requires Snellen fractions with “/” (20/x or 6/x), e.g. 20/20, 20/15-1, 6/6 or 6/4.5+2; letter suffix must be ±1 to ±4'
-        : N==='Snellen'
-          ? 'Invalid VA. 20-ft Snellen must use 20/x, e.g. 20/20, 20/15-1 or 20/20+2; letter suffix must be ±1 to ±4'
-          : N==='Snellen6'
-            ? 'Invalid VA. 6-m Snellen must use 6/x, e.g. 6/6, 6/4.5-1 or 6/6+2; letter suffix must be ±1 to ±4'
-            : `Invalid ${N} visual acuity`;
-      return null;
-    }
-    return v;
-  }
-  return v;
-}
-const isoDate = d => (d instanceof Date) ? ymd(d) : (d||'');
-
 function saveEntry(){
-  const vals = collectForm();
-  entry.values = vals; entry.errors = {}; entry.msg = '';
-  const E = entry.errors;
-
-  if(entry.mode==='followup'){
-    const e = state.raw.find(x=>x.id===vals._record);
-    if(!e){ E._record='Choose an eye'; renderEntry(); return; }
-    const code = vals._visit || 'm3';
-    const got = {};
-    FORM_VISIT.forEach(f=>{ got[f.k] = checkField(f, f.k, vals[f.k], E); });
-    if(got._C !== null && got._C !== 0 && got._A === null) E._A = 'Axis required when cylinder is not 0';
-    if(got._date && e.sdate && got._date < e.sdate) E._date = 'Earlier than the surgery date';
-    if(Object.keys(E).length){ renderEntry(); return; }
-    const N = state.settings.va_notation;
-    const tr = toMinus(got._S, got._C, got._A);
-    if(tr.flipped && tr.A===null){ E._A = 'Axis required to transpose a plus cylinder'; renderEntry(); return; }
-    got._S = tr.S; got._C = tr.C; got._A = tr.A;
-    const v = {code, date:got._date, days:dayDiff(got._date, e.sdate),
-      S:got._S, C:got._C, A:got._A, seq:seq(got._S,got._C), deq:deq(got._S,got._C),
-      udva:vaToLogMAR(got._udva,N), cdva:vaToLogMAR(got._cdva,N),
-      rawU:got._udva||null, rawC:got._cdva||null, cx:vals._cx||'None',
-      comments:vals._comments||''};
-    const isNew = !e.visits[code];
-    e.visits[code] = v;
-    ensureSrc(); if(e._r===undefined){ e._r = state.src.rows.length; state.src.rows.push(new Array(state.src.keys.length).fill(null)); }
-    ['date','days','S','C','A'].forEach(k=>setCell(e, `${code}_${k}`, v[k]));
-    setCell(e, `${code}_udva`, v.rawU); setCell(e, `${code}_cdva`, v.rawC);
-    setCell(e, `${code}_cx`, v.cx); setCell(e, `${code}_comments`, v.comments||null);
-    state.dirty = true; state.modifiedSinceImport = true;
-    if(!state.raw.some(x=>x.visits[state.visit])) state.visit = code;
-    entry.visit = code;
-    const at = VISITS.findIndex(x=>x.k===code);
-    const next = VISITS.slice(at+1).find(x=>!e.visits[x.k]) || VISITS.find(x=>!e.visits[x.k]);
-    if(next){ entry.visit = next.k;
-      entry.values = visitFormValues(e, next.k); }
-    else entry.values = visitFormValues(e, code);
-    entry.msg = savedMsg(e, `${isNew?'Added':'Updated'} the ${VISITS.find(x=>x.k===code).en} visit for`);
-    if(typeof autoSync==='function') autoSync(e);
-    entry.msg.actions = next ? [{label:`Next: ${next.en} visit`, act:`visit:${e.id}:${next.k}`}] : [];
-    if(tr.flipped) entry.msg.text = 'Plus cylinder transposed to minus form. ' + entry.msg.text;
-    fillFilters(); render(); return;
-  }
-
-  const flat = FORM_EYE.flatMap(([,fs])=>fs);
-  const got = {};
-  flat.forEach(f=>{ if(f.only && vals.procedure && f.only!==vals.procedure) return;
-                    got[f.k] = checkField(f, f.k, vals[f.k], E); });
-  if(got.pre_C !== null && got.pre_C !== 0 && got.pre_A === null) E.pre_A = 'Axis required when cylinder is not 0';
-  if(got.tx_C  !== null && got.tx_C  !== 0 && got.tx_A  === null) E.tx_A  = 'Axis required when cylinder is not 0';
-  if(got.tx_target_C !== null && got.tx_target_C !== 0 && got.tx_target_A === null) E.tx_target_A = 'Axis required when target cylinder is not 0';
-  const trP = toMinus(got.pre_S, got.pre_C, got.pre_A), trT = toMinus(got.tx_S, got.tx_C, got.tx_A);
-  const targetSphere = (got.tx_target_se??0) - (got.tx_target_C??0)/2;
-  const trTarget = toMinus(targetSphere, got.tx_target_C??0, got.tx_target_A);
-  got.pre_S = trP.S; got.pre_C = trP.C; got.pre_A = trP.A;
-  got.tx_S = trT.S; got.tx_C = trT.C; got.tx_A = trT.A;
-  got.tx_target_C = trTarget.C; got.tx_target_A = trTarget.A;
-  if(vals.include_flag==='Exclude' && !String(vals.exclude_reason||'').trim()) E.exclude_reason = 'Give a reason';
-  if(vals.enh_flag==='Yes' && !got.enh_date) E.enh_date = 'Date required when enhancement is Yes';
+  if(rgVaGate($('#rgForm'))) return;
+  entry.msg = '';
+  if(entry.mode==='followup') return rgSaveVisits();
+  const vals = Object.assign({}, entry.values, collectForm());
   if(entry.mode==='new') vals.patient_id = composePid(vals.site, vals.patient_id);
+  rgApplyAutos(vals);
+  entry.values = vals;
+  const {E, data} = rgValidateEye(vals);
+  entry.errors = E;
   const id = `${String(vals.patient_id||'').trim()}-${vals.side}`;
   const existing = state.raw.find(x=>x.id===id);
+  const original = entry.mode==='edit' ? state.raw.find(x=>x.id===entry.record) : null;
   if(entry.mode==='new' && existing) E.patient_id = 'That patient ID and eye already exist';
-  if(entry.mode==='edit'){
-    const original = state.raw.find(x=>x.id===entry.record);
-    if(!original) E._record = 'Choose an eye';
-    else if(id!==entry.record && existing && existing!==original) E.patient_id = 'That patient ID and eye already exist';
-  }
-  if(Object.keys(E).length){ renderEntry(); return; }
-
-  const N = state.settings.va_notation;
-  const target = got.tx_target_se ?? 0;
-  const base = entry.mode==='edit' ? state.raw.find(x=>x.id===entry.record) : {visits:{}};
-  const e = Object.assign(base, {
-    id, patient:String(vals.patient_id).trim(), side:vals.side, procedure:vals.procedure,
-    gender:vals.gender||'', age:got.age_years, sdate:got.surgery_date,
-    surgeon:vals.surgeon_id||'Unspecified', site:vals.site||'Unspecified',
-    device:vals.device_serial||'', nomogram:vals.nomogram_version||'',
-    include: vals.include_flag!=='Exclude', excludeReason:vals.exclude_reason||'',
-    preDate:got.pre_date, txComments:vals.tx_comments||'',
-    x: Object.assign({}, base.x||{}),
-    pre_S:got.pre_S, pre_C:got.pre_C, pre_A:got.pre_A,
-    pre_udva:vaToLogMAR(got.pre_udva,N), pre_cdva:vaToLogMAR(got.pre_cdva,N),
-    raw_pre_udva:got.pre_udva||null, raw_pre_cdva:got.pre_cdva||null,
-    k1:got.pre_k1, k2:got.pre_k2,
-    km:got.pre_km!==null&&got.pre_km!==undefined ? got.pre_km :
-       (got.pre_k1!==null&&got.pre_k1!==undefined&&got.pre_k2!==null&&got.pre_k2!==undefined ? (got.pre_k1+got.pre_k2)/2 : null),
-    kax:got.pre_k1_axis, pachy:got.pre_pachy_thin,
-    tx_S:got.tx_S, tx_C:got.tx_C, tx_A:got.tx_A, target, target_C:got.tx_target_C??0, target_A:got.tx_target_A,
-    oz:got.tx_optical_zone, energy:got.tx_energy,
-    capThk:got.clear_cap_thickness ?? null, lentThk:got.clear_lent_thickness ?? null,
-    flapThk:got.lasik_flap_thickness ?? null, rsb:got.tx_rsb,
-    intraCx:vals.tx_intraop_cx||'None',
-    enh: vals.enh_flag==='Yes', enhDate:got.enh_date,
-    visits: base.visits || {}
-  });
-  EXTRA_KEYS.forEach(k=>{ const g = got[k]; e.x[k] = (g!==undefined && g!==null) ? g : (String(vals[k]??'').trim()||null); });
-  e.pre_seq = seq(e.pre_S,e.pre_C); e.tx_seq = seq(e.tx_S,e.tx_C);
-  e.attempted = e.pre_seq===null?null:e.pre_seq-e.target;
-
-  /* keep a raw copy of every field the form offers, so nothing is dropped on export */
-  e.raw = Object.assign({}, e.raw || {});
-  flat.forEach(f=>{
-    if(f.only && vals.procedure && f.only!==vals.procedure){ e.raw[f.k] = null; return; }
-    const g = got[f.k];
-    e.raw[f.k] = (g!==undefined && g!==null) ? g : (String(vals[f.k]??'').trim()===''? null : vals[f.k]);
-  });
-  e.raw.record_id = e.id;
-  ['pre_S','pre_C','pre_A','tx_S','tx_C','tx_A'].forEach(k=>{ e.raw[k] = got[k]; });   // transposed values win
-
-  if(entry.mode==='new'){
-    ensureSrc();
-    e._r = state.src.rows.length;
-    state.src.rows.push(new Array(state.src.keys.length).fill(null));
-    state.raw.push(e);
-  } else ensureSrc();
-  writeEye(e);
-  state.dirty = true; state.modifiedSinceImport = true;
-  entry.msg = savedMsg(e, entry.mode==='new'?'Added':'Updated');
-  if(entry.mode==='new') entry.lastSite = e.site;
-  if(typeof autoSync==='function') autoSync(e);
-  if(trP.flipped || trT.flipped) entry.msg.text = 'Plus cylinder transposed to minus form. ' + entry.msg.text;
-  if(entry.mode==='new'){
+  if(entry.mode==='edit'){ if(!original) E._record = 'Choose an eye'; else if(id!==entry.record && existing && existing!==original) E.patient_id = 'That patient ID and eye already exist'; }
+  if(Object.keys(E).length){ renderEntry(); window.scrollTo({top:$('#gEntry').offsetTop, behavior:'smooth'}); return; }
+  const src = ensureSrc();
+  const row = original ? src.rows[original._r].slice() : new Array(src.keys.length).fill(null);
+  const put = (k, v) => { const i = rgEnsureKey(k); while(row.length < src.keys.length) row.push(null); row[i] = (v===undefined || v==='') ? null : v; };
+  for(const f of RG_EYE_FIELDS) put(f.k, (f.only && f.only!==data.procedure) ? null : data[f.k]);
+  put('record_id', id); put('patient_id', String(vals.patient_id).trim()); put('side', vals.side);
+  put('site', String(vals.site).trim()); put('gender', vals.gender || null);
+  const res = rgStore(original, row, !original);
+  if(res.err){ entry.msg = {text:'Not saved: '+res.err, bad:true}; renderEntry(); return; }
+  const e = res.e;
+  entry.msg = savedMsg(e, original ? 'Updated' : 'Added');
+  if(!original){
+    entry.lastSite = e.site;
     const fellow = e.side==='OD' ? 'OS' : 'OD';
     const hasFellow = state.raw.some(x=>x.id===`${e.patient}-${fellow}`);
-    entry.values = blankEye();
-    entry.msg.actions = [
-      ...(hasFellow?[]:[{label:`Add the fellow eye (${e.patient}-${fellow})`, act:`fellow:${e.patient}:${fellow}`}]),
-      {label:'Add its first visit', act:`visit:${e.id}`}
-    ];
+    entry.values = blankEye(); entry.auto = {rsb:true, k2ax:true}; entry.txfill = rgTxFillDefault();
+    entry.msg.actions = [ ...(hasFellow?[]:[{label:`Add the fellow eye (${e.patient}-${fellow})`, act:`fellow:${e.patient}:${fellow}`}]),
+      {label:'Add its first visit', act:`visit:${e.id}`} ];
     entry.record = '';
+  } else { entry.record = e.id; entry.values = rgEyeValues(e); }
+  fillFilters(); render();
+}
+function rgSaveVisits(){
+  const e = state.raw.find(x=>x.id===entry.record);
+  if(!e){ entry.errors = {_record:'Choose an eye'}; renderEntry(); return; }
+  for(const i of $$('#rgForm [data-v]')) entry.cols[i.dataset.v][i.dataset.f] = i.value.trim();
+  const sd = rgIso(e.sdate), errs = {}, saves = [];
+  for(const V of VISITS){
+    const v = entry.cols[V.k], had = rgHadVisit(e, V.k);
+    if(!had && !rgVisitTouched(v)) continue;
+    const {E, data} = rgValidateVisit(v, sd);
+    if(!data){ errs[V.k] = E; continue; }
+    saves.push([V.k, data]);
   }
+  entry.gridErr = errs; entry.errors = {};
+  if(Object.keys(errs).length){ renderEntry(); return; }
+  if(!saves.length){ entry.msg = {text:'Nothing to save yet: type the values of a visit first.', bad:true}; renderEntry(); return; }
+  const src = ensureSrc(), row = src.rows[e._r].slice();
+  for(const [code, data] of saves){
+    for(const f of [...RG_VISIT_FIELDS, {k:'days'}]){ const i = rgEnsureKey(`${code}_${f.k}`); while(row.length < src.keys.length) row.push(null); row[i] = data[f.k]===undefined ? null : data[f.k]; }
+  }
+  const res = rgStore(e, row, false);
+  if(res.err){ entry.msg = {text:'Not saved: '+res.err, bad:true}; renderEntry(); return; }
+  entry.cols = null; entry.colsFor = null;
+  entry.msg = savedMsg(res.e, `Saved ${saves.length} visit${saves.length>1?'s':''} (${saves.map(s=>VISITS.find(v=>v.k===s[0]).en).join(', ')}) for`);
+  if(!state.raw.some(x=>x.visits[state.visit])) state.visit = saves[0][0];
   fillFilters(); render();
 }
-
 function deleteVisit(id, code){
-  const e = state.raw.find(x=>x.id===id); if(!e || !e.visits[code]) return;
-  delete e.visits[code];
-  ensureSrc();
-  ['date','days','S','C','A','udva','cdva','cx','comments'].forEach(k=>setCell(e, `${code}_${k}`, null));
-  state.dirty = true; state.modifiedSinceImport = true;
-  entry.values = {_record:id, _visit:code};
+  const e = state.raw.find(x=>x.id===id); if(!e) return;
+  const src = ensureSrc(), row = src.rows[e._r].slice();
+  src.keys.forEach((k,i)=>{ if(k && k.startsWith(code+'_')) row[i] = null; });
+  const res = rgStore(e, row, false);
+  if(res.err){ entry.msg = {text:'Not deleted: '+res.err, bad:true}; renderEntry(); return; }
+  entry.cols = null; entry.colsFor = null; entry.gridErr = {};
   entry.msg = {text:`Deleted the ${VISITS.find(v=>v.k===code).en} visit for ${id}`, bad:true};
-  if(typeof autoSync==='function') autoSync(e);
   fillFilters(); render();
 }
-
-function visitFormValues(e, code){
-  const v = e && e.visits ? e.visits[code] : null;
-  if(!v) return {_record:e?e.id:'', _visit:code, _date:e?nominalDate(e.sdate, code):'', _cx:'None', _comments:''};
-  return {
-    _record:e.id, _visit:code, _date:isoDate(v.date),
-    _S:v.S, _C:v.C, _A:v.A,
-    _udva:v.rawU||'', _cdva:v.rawC||'',
-    _cx:v.cx||'None', _comments:v.comments||''
-  };
-}
-
-function followupRoundTripSelfCheck(){
-  const fake={id:'SELFTEST-OD',sdate:utcDay(2026,0,1),visits:{m3:{
-    code:'m3',date:utcDay(2026,3,1),S:-1.25,C:-0.50,A:90,
-    rawU:'20/20',rawC:'20/16',cx:'Dry eye',comments:'ROUNDTRIP_NOTE_TEST'
-  }}};
-  const x=visitFormValues(fake,'m3');
-  return x._date==='2026-04-01' && x._S===-1.25 && x._C===-0.50 && x._A===90 &&
-         x._udva==='20/20' && x._cdva==='20/16' && x._cx==='Dry eye' &&
-         x._comments==='ROUNDTRIP_NOTE_TEST';
-}
+function visitFormValues(e, code){ entry.cols = null; entry.colsFor = null; entry.gridErr = {}; entry.focus = null; return {_record: e ? e.id : ''}; }
 function loadVisitIntoForm(id, code){
   const e = state.raw.find(x=>x.id===id); if(!e) return;
-  entry.mode='followup'; entry.record=id; entry.visit=code; entry.errors={}; entry.msg='';
-  entry.values = visitFormValues(e, code);
+  entry.mode='followup'; entry.record=id; entry.errors={}; entry.msg='';
+  entry.values = visitFormValues(e, code); entry.focus = code || null; entry.focusNow = true;
   showTab('ent'); renderEntry();
 }
-
+function rgEyeValues(e){
+  const o = rgRowObj(e), V = {};
+  for(const f of RG_EYE_FIELDS){ const s = rgStr(f, o[f.k]); if(s!=='') V[f.k] = s; }
+  V.patient_id = e.patient; V.side = e.side; V.site = e.site==='Unspecified' ? '' : e.site; V.gender = e.gender || '';
+  if(!V.surgery_date && e.sdate) V.surgery_date = isoDate(e.sdate);
+  return V;
+}
 function loadEyeIntoForm(id){
   const e = state.raw.find(x=>x.id===id); if(!e) return;
   entry.mode='edit'; entry.record=id; entry.errors={}; entry.msg='';
-  const fromRaw = {};
-  FORM_EYE.flatMap(([,fs])=>fs).forEach(f=>{
-    const v = e.raw ? e.raw[f.k] : undefined;
-    if(v===undefined || v===null || v==='') return;
-    fromRaw[f.k] = (f.t==='date') ? isoDate(excelDate(v))
-                 : (f.dp && isFinite(Number(v))) ? Number(v).toFixed(f.dp)
-                 : v;
-  });
-  entry.values = Object.assign(fromRaw, {
-    patient_id:e.patient, side:e.side, procedure:e.procedure, gender:e.gender,
-    age_years:e.age, surgery_date:isoDate(e.sdate), surgeon_id:e.surgeon, site:e.site,
-    device_serial:e.device, nomogram_version:e.nomogram,
-    pre_date:isoDate(e.preDate), tx_comments:e.txComments,
-    pre_S:e.pre_S, pre_C:e.pre_C, pre_A:e.pre_A,
-    pre_udva:e.raw_pre_udva || (e.pre_udva!==null?lmToSnellen(e.pre_udva):''),
-    pre_cdva:e.raw_pre_cdva || (e.pre_cdva!==null?lmToSnellen(e.pre_cdva):''),
-    pre_k1:e.k1, pre_k2:e.k2, pre_km:e.km, pre_k1_axis:e.kax, pre_pachy_thin:e.pachy,
-    tx_S:e.tx_S, tx_C:e.tx_C, tx_A:e.tx_A, tx_target_se:e.target, tx_target_C:e.target_C??0, tx_target_A:e.target_A,
-    tx_optical_zone:e.oz, tx_energy:e.energy, clear_cap_thickness:e.capThk,
-    clear_lent_thickness:e.lentThk, lasik_flap_thickness:e.flapThk, tx_rsb:e.rsb,
-    tx_intraop_cx:e.intraCx, include_flag:e.include?'Include':'Exclude',
-    exclude_reason:e.excludeReason, enh_flag:e.enh?'Yes':'No', enh_date:isoDate(e.enhDate)
-  });
-  Object.keys(entry.values).forEach(k=>{ if(entry.values[k]===null||entry.values[k]===undefined) delete entry.values[k]; });
-  EXTRA_KEYS.forEach(k=>{ if(e.x && e.x[k]!==null && e.x[k]!==undefined) entry.values[k] = e.x[k]; });
+  entry.values = rgEyeValues(e);
+  const V = entry.values, d0 = rgDerived(V);
+  entry.auto = {rsb: !V.tx_rsb || (d0.rsb!==null && String(d0.rsb)===V.tx_rsb),
+                k2ax: !V.pre_k2_axis || (rgNum(V.pre_k1_axis)!==null && (rgNum(V.pre_k1_axis)+90)%180===rgNum(V.pre_k2_axis)%180)};
+  const same = rgNum(V.tx_S)===rgNum(V.pre_S) && rgNum(V.tx_C)===rgNum(V.pre_C) && String(V.tx_A||'')===String(V.pre_A||'');
+  entry.txfill = same ? 'copy' : 'manual';
+  entry.vaOk = new Set(RG_EYE_FIELDS.filter(f=>f.t==='va' && V[f.k]).map(f=>f.k+'|'+rgVaNorm(V[f.k])));   /* acuities already on file are not asked again */
   showTab('ent'); renderEntry();
 }
+const blankEye = () => {
+  const b = {tx_target_se:'0.00', tx_target_C:'0.00', include_flag:'Include', enh_flag:'No', tx_intraop_cx:'None', pre_iop_m:RG_IOP_DEFAULT};
+  if(typeof allowedSiteCodes==='function'){ const codes = allowedSiteCodes(); if(codes && codes.length===1) b.site = codes[0]; }
+  entry.auto = {rsb:true, k2ax:true}; entry.txfill = rgTxFillDefault();
+  return b;
+};
+
+/* ---------- visual acuity typed outside the chart list: confirm it (Enter = yes) ---------- */
+const RG_VA_LINES = {'20':['12.5','16','20','25','32','40','50','63','80','100','125','160','200'], '6':['4.8','6','7.5','9.5','12','15','19','24','30','60']};
+const rgVaNorm = s => String(s||'').trim().toUpperCase().replace(/\s+/g,'').replace(/[−–]/g,'-');
+const rgVaKey = i => (i.dataset.v ? i.dataset.v+'_' : '') + i.dataset.f;
+function rgVaSeed(cols){ const s = new Set(); Object.entries(cols).forEach(([c,o])=>RG_VISIT_FIELDS.filter(f=>f.t==='va').forEach(f=>{ if(o[f.k]) s.add(c+'_'+f.k+'|'+rgVaNorm(o[f.k])); })); return s; }
+function rgVaNeedsAsk(i){
+  const N = rgVaN(); if(!['Auto','Snellen','Snellen6'].includes(N)) return false;
+  const v = rgVaNorm(i.value); if(!v) return false;
+  if(VA_LADDER[N].some(c=>c.toUpperCase()===v)) return false;
+  if(rgVaErr(v)) return false;                                  /* not a valid VA: the form shows its own error */
+  return !(entry.vaOk && entry.vaOk.has(rgVaKey(i)+'|'+v));
+}
+function rgVaExplain(v){
+  const m = v.match(/^(20|6)\/(\d+(?:\.\d+)?)(?:([+-])(\d))?$/);
+  const lm = vaToLogMAR(v, rgVaN()), lmTxt = lm===null ? '' : `logMAR ${lm.toFixed(2)}`;
+  if(!m) return {html:`<p>${esc(v)} is not on the chart list.</p>`, alt:null};
+  const [ , num, den, sign, nS] = m, L = RG_VA_LINES[num], i = L.indexOf(den), base = `${num}/${den}`;
+  const near = i<0 ? L.map(Number).reduce((a,x)=>Math.abs(x-den)<Math.abs(a-den)?x:a, Number(L[0])) : null;
+  let html = '', alt = null;
+  if(i<0){
+    const k = L.indexOf(String(near)), nb = [L[k-1], L[k], L[k+1]].filter(Boolean).map(x=>`${num}/${x}`).join(', ');
+    html += `<p><b>${esc(base)}</b> is not a line of the chart list. Nearest lines: ${nb}.</p>
+      <p>Record only a line that exists on the chart the patient read. If your chart really has a ${esc(base)} line, confirm.</p>`;
+  }
+  if(sign){
+    const n = Number(nS);
+    if(sign==='-'){
+      html += `<p><b>${esc(v)}</b> means the patient read the <b>${esc(base)}</b> line but <b>missed ${n} letter${n>1?'s':''}</b> on it.</p>`;
+      if(i>=0 && n>=3 && L[i+1]){ alt = `${num}/${L[i+1]}+${5-n}`;
+        html += `<p class="rg-alt">A line counts as read only when <b>more than half</b> of its letters are correct. Missing ${n} of 5 letters means ${esc(base)} was <b>not</b> passed: record the last line passed plus the letters read below it, <b>${esc(alt)}</b>.</p>`; }
+    } else {
+      html += `<p><b>${esc(v)}</b> means the patient read <b>every letter</b> of the ${esc(base)} line <b>plus ${n} letter${n>1?'s':''}</b> of the next smaller line${i>0?` (${num}/${L[i-1]})`:''}.</p>`;
+      if(i>0 && n>=3){ alt = `${num}/${L[i-1]}-${5-n}`;
+        html += `<p class="rg-alt">${n} of 5 letters is more than half, so the patient <b>passed</b> ${num}/${L[i-1]}: record <b>${esc(alt)}</b>.</p>`; }
+    }
+    html += `<ul><li>Use <b>−1 or −2</b> for letters missed on the line passed, <b>+1 or +2</b> for letters read on the next smaller line (5-letter line).</li>
+      <li>Each letter counts 0.02 logMAR in the analysis${lmTxt?`: ${esc(v)} = ${lmTxt}`:''}.</li></ul>`;
+  } else if(lmTxt) html += `<p class="rg-muted">${esc(v)} = ${lmTxt}</p>`;
+  return {html, alt};
+}
+function rgCloseAsk(){ const o = $('#rgAsk'); if(o) o.remove(); }
+function rgVaAsk(i){
+  closeVaMenus();
+  const v = rgVaNorm(i.value), back = document.activeElement !== i ? document.activeElement : null, {html, alt} = rgVaExplain(v);
+  rgCloseAsk();
+  const ov = document.createElement('div'); ov.id = 'rgAsk'; ov.className = 'rg-ov';
+  ov.innerHTML = `<div class="rg-md" role="dialog" aria-modal="true" aria-labelledby="rgAskT"><h3 id="rgAskT">Check the visual acuity</h3>
+    <div class="rg-vaex"><div class="rg-big">${esc(v)}</div>${html}<p>Did the patient really read <b>${esc(v)}</b>?</p></div>
+    <div class="rg-acts"><button type="button" class="btn btn-light" data-vax="edit">Change it</button>${alt?`<button type="button" class="btn btn-light" data-vax="alt">Use ${esc(alt)}</button>`:''}
+      <button type="button" class="btn-go" data-vax="ok">Yes, record ${esc(v)}</button></div></div>`;
+  document.body.appendChild(ov);
+  const ok = val => { (entry.vaOk ||= new Set()).add(rgVaKey(i)+'|'+rgVaNorm(val)); };
+  ov.addEventListener('click', ev => { const b = ev.target.closest('[data-vax]'); if(!b) return;
+    const k = b.dataset.vax; rgCloseAsk();
+    if(k==='ok'){ ok(v); back && back.focus && back.focus(); }
+    else if(k==='alt'){ i.value = alt; ok(alt); i.dispatchEvent(new Event('input',{bubbles:true})); back && back.focus && back.focus(); }
+    else { i.focus(); i.select(); }
+  });
+  const y = ov.querySelector('[data-vax=ok]');
+  const grab = () => { if(y && y.isConnected && !ov.contains(document.activeElement)) y.focus(); };
+  grab(); setTimeout(grab, 0); setTimeout(grab, 60);
+  ov.addEventListener('keydown', ev => { if(ev.key==='Escape'){ ev.preventDefault(); rgCloseAsk(); i.focus(); return; }
+    if(ev.key!=='Enter') return; const b = ev.target.closest && ev.target.closest('[data-vax]'); ev.preventDefault(); (b || y).click(); });
+}
+/* Enter pressed while the question is open but the focus is still outside it */
+document.addEventListener('keydown', ev => {
+  if(ev.key!=='Enter') return;
+  const y = $('#rgAsk [data-vax=ok]'); if(!y || $('#rgAsk').contains(ev.target)) return;
+  ev.preventDefault(); ev.stopPropagation(); y.click();
+}, true);
+function rgVaGate(scope){ if(!scope) return false; const i = $$('input.rg-va', scope).find(rgVaNeedsAsk); if(i){ rgVaAsk(i); return true; } return false; }
+document.addEventListener('change', ev => { const i = ev.target;
+  if(i.classList && i.classList.contains('rg-va') && !$('#rgAsk') && rgVaNeedsAsk(i)) setTimeout(()=>{ if(!$('#rgAsk') && rgVaNeedsAsk(i)) rgVaAsk(i); }, 0); });
+
+/* ---------- live checks and behaviour of the forms ---------- */
+const RG_LIVE_LATER = /^(Not a complete number|Between |Steps of|.* or (more|less)$)/;
+function rgDef(i){
+  const k = i.dataset && i.dataset.f; if(!k || !i.closest('#rgForm')) return null;
+  return i.dataset.v ? (RGV[k] || null) : (RGE[k] || null);
+}
+function rgLiveMark(i, leaving){
+  const f = rgDef(i); if(!f || f.t==='sel') return;
+  if(!leaving && (f.t==='date' || f.t==='va')) return;
+  let msg = rgFieldErr(f, i.value);
+  if(msg && !leaving && RG_LIVE_LATER.test(msg)) msg = '';
+  const box = i.closest('td, .ff'); if(!box) return;
+  box.querySelectorAll(':scope > .fe').forEach(x=>x.remove());
+  box.classList.toggle('bad', !!msg);
+  i.setAttribute('aria-invalid', msg ? 'true' : 'false');
+  if(msg){ const sp = document.createElement('span'); sp.className = 'fe rg-live'; sp.textContent = msg; box.appendChild(sp); }
+}
+function rgRefresh(){
+  const form = $('#rgForm'); if(!form || entry.mode==='followup') return;
+  const V = entry.values = Object.assign({}, entry.values, collectForm());
+  const d = rgApplyAutos(V);
+  const setVal = (k, v) => { const i=$(`#rgForm [data-f="${k}"]:not([data-v])`); if(i && i!==document.activeElement && v!==undefined) i.value = v; };
+  if((entry.txfill||'copy')!=='manual'){ setVal('tx_S', V.tx_S); setVal('tx_C', V.tx_C); setVal('tx_A', V.tx_A); }
+  if(entry.auto.rsb && V.procedure==='CLEAR') setVal('tx_rsb', V.tx_rsb);
+  if(entry.auto.k2ax) setVal('pre_k2_axis', V.pre_k2_axis);
+  const put = (id, v) => { const c=$('#'+id); if(c) c.textContent = v===null||v===undefined ? '–' : rgF2(v); };
+  put('c_preSE', d.preSE); put('r_S', rgNum(V.pre_S)); put('r_C', rgNum(V.pre_C)); put('r_SE', d.preSE);
+  const ra=$('#r_A'); if(ra) ra.textContent = V.pre_A || '–';
+  put('c_txSE', d.txSE); put('c_tS', d.tS); put('c_cycSE', d.cycSE); put('c_adjSE', rgNum(V.tx_adjustment)); put('c_arSE', d.arSE); put('c_kcyl', d.kcyl);
+  const lr = $('#rgForm tr.rg-lc'); if(lr) lr.innerHTML = `<th scope="row">Laser correction</th>${rgLcCells(d.lc)}<td class="rg-gap"></td><td colspan="2" class="rg-muted">= entered − target + adjustment<br>compare with “Total Correction” on the laser</td>`;
+  const km = $('#n_km'); if(km) km.textContent = d.km!==null && !V.pre_km ? 'auto' : 'blank = (K1+K2)/2';
+  const kmi = $('#rgForm [data-f="pre_km"]'); if(kmi) kmi.placeholder = d.km!==null ? d.km.toFixed(2) : '';
+  const kx=$('#c_kax'); if(kx) kx.textContent = d.kax===null?'–':'× '+d.kax;
+  const n2=$('#n_k2ax'); if(n2) n2.innerHTML = rgK2Note();
+  const cd=$('#c_cycD'); if(cd) cd.textContent = rgDiff(d.cycSE, d.preSE, 'manifest', 'Cycloplegic ');
+  const ad=$('#c_arD'); if(ad) ad.textContent = rgDiff(d.arSE, d.preSE, 'manifest');
+  const rn=$('#n_tx_rsb'); if(rn) rn.innerHTML = rgRsbNote(V);
+}
+function rgGridInput(i){
+  const col = i.dataset.v, e = state.raw.find(x=>x.id===entry.record); if(!col || !entry.cols) return;
+  const dIn = $(`#rv_${col}_date`);
+  if(dIn && !dIn.value && i!==dIn && dIn.dataset.suggest) dIn.value = dIn.dataset.suggest;
+  for(const x of $$(`#rgForm [data-v="${col}"]`)) entry.cols[col][x.dataset.f] = x.value.trim();
+  const v = entry.cols[col], sd = e ? rgIso(e.sdate) : '';
+  const q = $('#q_'+col); if(q){ const s=rgSeq(rgNum(v.S), rgNum(v.C)); q.textContent = s===null?'–':rgF2(s); }
+  const qa = $('#qa_'+col); if(qa){ const s=rgSeq(rgNum(v.ar_S), rgNum(v.ar_C)); qa.textContent = s===null?'–':rgF2(s); }
+  const dd = $('#d_'+col); if(dd){ const n = rgIsoOk(v.date)&&sd ? Math.round((Date.parse(v.date+'T00:00:00Z')-Date.parse(sd+'T00:00:00Z'))/86400000) : null; const [lo,hi]=visitWindow(col);
+    dd.textContent = n===null?'–':n+' d'; dd.classList.toggle('rg-warnc', n!==null&&(n<lo||n>hi)); }
+  $$('#rgForm .rg-vc.on').forEach(c=>c.classList.remove('on')); $$(`#rgForm .rg-vc[data-col="${col}"]`).forEach(c=>c.classList.add('on'));
+  entry.focus = col;
+}
+document.addEventListener('input', ev => {
+  const i = ev.target; if(!i.closest || !i.closest('#rgForm')) return;
+  rgLiveMark(i, false);
+  const k = i.dataset && i.dataset.f; if(!k) return;
+  if(i.dataset.v){ rgGridInput(i); return; }
+  if(k==='tx_rsb') entry.auto.rsb = false;
+  if(k==='pre_k2_axis') entry.auto.k2ax = false;
+  if(['tx_S','tx_C','tx_A'].includes(k) && (entry.txfill||'copy')!=='manual'){ entry.txfill='manual'; const s=$('#rg_txfill'); if(s) s.value='manual'; $$('#rgForm tr.rg-auto').forEach(r=>r.classList.remove('rg-auto')); }
+  rgRefresh();
+});
+document.addEventListener('focusout', ev => {
+  const i = ev.target; if(!i.closest || !i.closest('#rgForm')) return;
+  rgLiveMark(i, true);
+  const f = rgDef(i);
+  if(f && (f.t==='num'||f.t==='int') && i.value.trim()!=='' && !rgFieldErr(f, i.value)){ const v = rgFmt(f, i.value.trim()); if(v!==i.value){ i.value = v; if(i.dataset.v && entry.cols) entry.cols[i.dataset.v][i.dataset.f] = v; } }
+});
+document.addEventListener('keydown', ev => {
+  const i = ev.target; if(!i.closest || !i.closest('#rgForm') || $('#rgAsk')) return;
+  const f = rgDef(i);
+  if(f && f.sg && (ev.key==='ArrowUp' || ev.key==='ArrowDown')){
+    ev.preventDefault();
+    const v = (rgNum(i.value) ?? 0) + (ev.key==='ArrowUp' ? 0.25 : -0.25);
+    i.value = rgFmt(f, Math.round(v*100)/100); i.dispatchEvent(new Event('input', {bubbles:true})); return;
+  }
+  if(!i.dataset.v) return;
+  if(ev.key==='Tab' || (ev.key==='Enter' && i.tagName!=='TEXTAREA')){
+    const cells = $$('#rgForm [data-v]').sort((a,b)=>(a.dataset.c-b.dataset.c)||(a.dataset.r-b.dataset.r));
+    const k = cells.indexOf(i) + (ev.shiftKey ? -1 : 1);
+    if(k<0 || k>=cells.length) return;
+    ev.preventDefault(); closeVaMenus(); cells[k].focus(); if(cells[k].select) cells[k].select();
+  }
+});
+document.addEventListener('change', ev => {
+  const t = ev.target;
+  if(t.id==='rg_txfill'){ entry.txfill = t.value; try{ localStorage.setItem(RG_TXFILL_KEY, t.value); }catch(_){}
+    entry.values = Object.assign({}, entry.values, collectForm()); renderEntry(); }
+});
+document.addEventListener('focusin', ev => { const i = ev.target; if(i.closest && i.closest('#rgForm') && !(i.closest('.va-combo') && i.closest('.va-combo').querySelector('.va-menu:not([hidden])'))) closeVaMenus(); });
+document.addEventListener('click', ev => {
+  if(ev.target.id==='entryClear' && entry.mode==='followup'){ entry.cols = null; entry.colsFor = null; entry.gridErr = {}; }
+  if(ev.target.id==='entryClear' && entry.mode!=='followup'){ entry.errors = {}; }
+  const a = ev.target.closest && ev.target.closest('[data-rgauto]');
+  if(a){ entry.auto[a.dataset.rgauto] = true; entry.values = Object.assign({}, entry.values, collectForm()); renderEntry(); return; }
+  const dv = ev.target.closest && ev.target.closest('[data-rgdelv]');
+  if(dv && entry.record){ const code = dv.dataset.rgdelv;
+    if(confirm(`Delete the ${VISITS.find(v=>v.k===code).en} visit of ${entry.record}?`)) deleteVisit(entry.record, code); }
+});
+/* acuity lists inside tables open as a floating list so the table does not clip them */
+document.addEventListener('focusin', ev => { const i = ev.target; if(i.matches && i.matches('#rgForm .rg-tw input[data-va-combo]')) setTimeout(()=>rgPlaceMenu(i.closest('.va-combo')), 0); });
+document.addEventListener('input', ev => { const i = ev.target; if(i.matches && i.matches('#rgForm .rg-tw input[data-va-combo]')) setTimeout(()=>rgPlaceMenu(i.closest('.va-combo')), 0); });
+document.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('#rgForm .rg-tw [data-va-toggle]'); if(b) setTimeout(()=>rgPlaceMenu(b.closest('.va-combo')), 0); });
+function rgPlaceMenu(combo){
+  const m = combo && combo.querySelector('.va-menu'); if(!m || m.hidden) return;
+  const r = combo.getBoundingClientRect(), below = innerHeight - r.bottom > 260;
+  Object.assign(m.style, {position:'fixed', left:r.left+'px', width:Math.max(r.width, 130)+'px', right:'auto',
+    top: below ? (r.bottom+3)+'px' : 'auto', bottom: below ? 'auto' : (innerHeight - r.top + 3)+'px'});
+}
+window.addEventListener('scroll', () => { const i = document.activeElement; if(i && i.matches && i.matches('#rgForm .rg-tw input[data-va-combo]')) rgPlaceMenu(i.closest('.va-combo')); }, true);
 
 /* ---------- write the working set back to .xlsx ---------- */
 function saveDataFile(){
