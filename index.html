@@ -414,7 +414,7 @@ const refrText = (S,C,A) => (S===null||S===undefined) ? '–' :
 const dtShort = t => { const d = new Date(t); if(isNaN(d)) return ''; const p = n => String(n).padStart(2,'0'); return `${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`; };
 const todayISO = () => { const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
 const isoOk = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s||'')) && !isNaN(Date.parse(s+'T00:00:00Z'));
-const dayNum = s => Date.parse(s+'T00:00:00Z')/864e5;
+const dayNum = s => Date.parse(String(s).slice(0,10)+'T00:00:00Z')/864e5;     /* calendar days only: a time of day never counts */
 const daysBetween = (a,b) => Math.round(dayNum(b)-dayNum(a));
 const addDays = (s,n) => new Date((dayNum(s)+n)*864e5).toISOString().slice(0,10);
 const dmy = s => { s = s ? String(s).slice(0,10) : s; return isoOk(s) ? `${s.slice(8,10)}/${s.slice(5,7)}/${s.slice(0,4)}` : '–'; };
@@ -1030,8 +1030,10 @@ function viewSetup(siteParam){
 
 /* ---------- admin ---------- */
 async function viewAdmin(tab){
-  const tabs = `<div class="seg" style="max-width:420px;margin-bottom:16px">${[['accounts','Accounts'],['sites','Hospitals'],['audit','Audit log']]
-    .map(([k,l])=>`<button data-go="#/admin/${k}" class="${tab===k?'on':''}">${l}</button>`).join('')}</div>`;
+  const tabs = `<div class="seg" style="max-width:560px;margin-bottom:16px">${[['accounts','Accounts'],['sites','Hospitals'],['backup','Backup & import'],['audit','Audit log']]
+    .map(([k,l])=>`<button data-go="#/admin/${k}" class="${tab===k?'on':''}">${esc(l)}</button>`).join('')}</div>`;
+  if(tab==='backup') return await viewBackup(tabs);
+  if(BK.last===undefined) await lastBackup();
   if(tab==='sites'){
     return `<div class="head"><h1>Hospitals</h1></div>${tabs}
       <div class="tw"><table><thead><tr><th>Code</th><th>Name</th><th>Patients</th><th>Eyes</th><th>Files</th><th></th></tr></thead><tbody>
@@ -1060,7 +1062,7 @@ async function viewAdmin(tab){
   if(r.error) throw r.error;
   const pend = r.data.filter(a=>!a.role).length;
   const siteOpts = sel => `<option value="">—</option>`+S.sites.map(s=>`<option value="${s.id}" ${sel===s.id?'selected':''}>${esc(s.code)}</option>`).join('');
-  return `<div class="head"><h1>Accounts</h1></div>${tabs}
+  return `<div class="head"><h1>Accounts</h1></div>${tabs}${backupBanner()}
     ${pend?`<div class="banner warn">${pend} account(s) waiting for approval. Choose a role and hospital, then Save.</div>`:''}
     <div class="banner info">People create their own login with “Request an account” on the sign-in page (and confirm their e-mail). Nothing is visible to them until you grant a role here. “Reset password” e-mails them a link to choose a new one.
       Admin = all hospitals and images, never HN · Site editor = add and edit own hospital · Site viewer = read own hospital.</div>
@@ -1200,7 +1202,7 @@ const EYE_SECTIONS = [
     {k:'pre_km', l:'Km (D)', t:'num', dp:2, min:30, max:60},
     {k:'pre_pachy_thin', l:'Pachymetry (µm)', t:'int', min:300, max:800},
     {k:'pre_q8', l:'Q-value (8 mm)', t:'num', dp:2, min:-3, max:3},
-    {k:'pre_wtw', l:'WTW (mm)', t:'num', dp:1, min:9, max:15},
+    {k:'pre_wtw', l:'WTW (mm)', t:'num', dp:2, min:9, max:15},
     {k:'pre_iop', l:'IOP (mmHg)', t:'num', dp:1, min:1, max:80},
     {k:'pre_iop_m', l:'IOP method', t:'sel', opts:IOP_METHODS, def:IOP_DEFAULT},
     {k:'pre_comments', l:'Pre-op notes', t:'text', wide:1}
@@ -1444,6 +1446,7 @@ function viewEyeForm(pid, side){
     if(!e && other && !meds.length) meds = medsOf(other.data).map(m=>({...m, id:newMedRow()}));
     delete d.meds;
     const vals = Object.fromEntries(Object.entries(d).map(([k,v])=>[k, v===null||v===undefined?'':String(v)]));
+    if(e && vals.pre_iop_m===undefined) vals.pre_iop_m = vals.pre_iop ? IOP_DEFAULT : '';     /* saved without a method = not measured */
     const der = eyeDerived(vals, p);
     formState = {vals, errs:{}, key,
       auto:{ age: !e || vals.age_years==='' || (der.age!==null && String(der.age)===vals.age_years),
@@ -1733,10 +1736,12 @@ function viewVisitForm(eid, focus){
       const v = visitOf(eid, V.k);
       cols[V.k] = v ? Object.fromEntries(Object.entries(v.data).map(([k,x])=>[k, x===null||x===undefined?'':(VF[k]&&(VF[k].t==='num')?fmtNum(VF[k],x):String(x))]))
                     : {date:'', cx:'None'};
+      if(v && !v.data.dna && cols[V.k].iop_m===undefined) cols[V.k].iop_m = cols[V.k].iop ? IOP_DEFAULT : '';   /* saved without a method = not measured */
     }
-    formState = {key, cols, errs:{}, focus: VISITS.some(v=>v.k===focus) ? focus : null};
+    formState = {key, cols, errs:{}};
     vaSeed(Object.entries(cols).flatMap(([c,o])=>VISIT_FIELDS_F.filter(f=>f.t==='va').map(f=>[c+'_'+f.k, o[f.k]])));
   }
+  if(formState.nav!==location.hash){ formState.nav = location.hash; formState.focus = VISITS.some(v=>v.k===focus) ? focus : null; formState.focusDone = false; }
   const C = formState.cols, ERR = formState.errs, fu = Object.fromEntries(followUps(e).map(x=>[x.k,x]));
   const d = e.data;
   const suggest = k => isoOk(sd) ? addDays(sd, VISITS.find(v=>v.k===k).days) : '';
@@ -1819,7 +1824,8 @@ function wireVisitGrid(){
       ev.preventDefault(); cells[k].focus(); if(cells[k].select) cells[k].select();
     }
   });
-  if(formState.focus){ const first = $(`#v_${formState.focus}_S`, g); if(first){ first.focus(); first.scrollIntoView({block:'nearest', inline:'center'}); } }
+  if(formState.focus && !formState.focusDone){ const first = $(`#v_${formState.focus}_S`, g);
+    if(first){ formState.focusDone = true; first.focus({preventScroll:true}); first.scrollIntoView({block:'center', inline:'center'}); } }
 }
 async function saveVisit(eid){
   const e = S.eyes.find(x=>x.id===eid);
@@ -1990,7 +1996,7 @@ function vaExplain(v){
   return {html, alt};
 }
 function vaAsk(i){
-  const v = vaNorm(i.value), back = document.activeElement !== i ? document.activeElement : null, {html, alt} = vaExplain(v);
+  const v = vaNorm(i.value), {html, alt} = vaExplain(v);
   const md = openModal('Check the visual acuity', `<div class="vaex"><div class="big">${esc(v)}</div>${html}
       <p>Did the patient really read <b>${esc(v)}</b>?</p></div>
     <div class="actions"><button class="btn" data-vax="edit">Change it</button>${alt?`<button class="btn" data-vax="alt">Use ${esc(alt)}</button>`:''}
@@ -1998,8 +2004,8 @@ function vaAsk(i){
   const ok = val => { (formState.vaOk ||= new Set()).add(vaKey(i)+'|'+vaNorm(val)); };
   md.addEventListener('click', ev => { const b = ev.target.closest('[data-vax]'); if(!b) return;
     const k = b.dataset.vax; closeModal();
-    if(k==='ok'){ ok(v); back && back.focus && back.focus(); }
-    else if(k==='alt'){ i.value = alt; ok(alt); i.dispatchEvent(new Event('input',{bubbles:true})); back && back.focus && back.focus(); }
+    if(k==='ok'){ ok(v); i.focus(); }
+    else if(k==='alt'){ i.value = alt; ok(alt); i.dispatchEvent(new Event('input',{bubbles:true})); i.focus(); }
     else { i.focus(); i.select(); }
   });
   /* Enter = "Yes, record"; the focus is set after the browser finishes moving it (Tab / click away) */
@@ -2089,6 +2095,14 @@ function liveMark(i, leaving){
 }
 document.addEventListener('input', ev => liveMark(ev.target, false));
 document.addEventListener('focusout', ev => liveMark(ev.target, true));
+
+/* IOP: "—" means not measured; typing a reading with no method chosen fills in the usual method */
+document.addEventListener('input', ev => {
+  const i = ev.target, f = i.dataset && i.dataset.f;
+  if((f!=='pre_iop' && f!=='iop') || !i.value.trim()) return;
+  const m = f==='pre_iop' ? $('#f_pre_iop_m') : $(`#v_${i.dataset.v}_iop_m`);
+  if(m && !m.value){ m.value = IOP_DEFAULT; m.dispatchEvent(new Event('input', {bubbles:true})); m.dispatchEvent(new Event('change', {bubbles:true})); }
+});
 
 /* =====================================================================
    Export for the Outcomes Analyzer: one .xlsx in the Analyzer's own layout
@@ -2209,11 +2223,11 @@ async function runExport(){
       ['cyl_convention','Cylinder convention','Minus (−)'],
       ['vertex_distance_mm','Vertex distance (mm)', st.vertex_distance_mm ?? 12],
       ['clinic','Clinic / organisation', one ? one.name : 'All hospitals'],
-      ['export_date','Export date', new Date().toISOString().slice(0,10)],
+      ['export_date','Export date', todayISO()],
       ['source','Source','Ziemer Patient Registry']
     ]), 'Settings');
     const tag = [one ? one.code : 'AllHospitals', f.proc!=='all' ? f.proc : ''].filter(Boolean).join('_').replace(/[^\w-]+/g,'-');
-    X.writeFile(wb, `Registry_for_Analyzer_${tag}_${new Date().toISOString().slice(0,10)}.xlsx`);
+    X.writeFile(wb, `Registry_for_Analyzer_${tag}_${todayISO()}.xlsx`);
     toast(`${rows.length} eye${rows.length>1?'s':''} exported`);
     exportCount();
   } finally { if($('#xGo')){ b.innerHTML = 'Download .xlsx'; b.disabled = false; } }
@@ -3512,6 +3526,271 @@ document.addEventListener('click', async ev => {
       await reloadPatient(e.patient_id); toast('Mark removed'); render();
     }
   }catch(e){ toast(errText(e), true); }
+});
+
+/* =====================================================================
+   Admin › Backup & import
+   - Backup: one .json file with every hospital, patient, eye and visit.
+     The HN is in it only as ciphertext (restorable here, readable by no one).
+   - Restore: preview first, a safety backup of the current data is downloaded,
+     then everything is written in one transaction (all or nothing).
+   - Import: an Excel file in the Outcomes Analyzer layout ("Registry for
+     Analyzer" export or the Analyzer template) adds and updates records.
+   ===================================================================== */
+const BK = {restore:null, imp:null, last:undefined};
+const BACKUP_WARN_DAYS = 7;
+
+function downloadText(name, text, type='application/json'){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], {type}));
+  a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+const stamp = () => { const d = new Date(), p = n => String(n).padStart(2,'0'); return `${todayISO()}_${p(d.getHours())}${p(d.getMinutes())}`; };
+
+async function lastBackup(){
+  const r = await S.sb.from('audit_log').select('at,detail').eq('action','BACKUP').order('at',{ascending:false}).limit(1);
+  BK.last = r.error ? null : (r.data[0] || null);
+  return BK.last;
+}
+const daysSince = t => Math.floor((Date.now() - new Date(t).getTime())/864e5);
+function backupBanner(){
+  if(BK.last===undefined) return '';
+  if(!BK.last) return `<div class="banner warn">No backup has been made yet. <a href="#/admin/backup">Download one now</a> — the free Supabase plan keeps no backups for you.</div>`;
+  const n = daysSince(BK.last.at);
+  return n >= BACKUP_WARN_DAYS ? `<div class="banner warn">The last backup is ${n} days old. <a href="#/admin/backup">Download a new one</a>.</div>` : '';
+}
+
+async function makeBackup(prefix='ziemer_backup'){
+  const r = await S.sb.rpc('admin_backup');
+  if(r.error) throw r.error;
+  downloadText(`${prefix}_${stamp()}.json`, JSON.stringify(r.data, null, 1));
+  await lastBackup();
+  return r.data;
+}
+
+const countTxt = c => {
+  const part = (n, u, w) => { const a = c[n+'_new']||0, b = c[n+'_updated']||0; return `<tr><td>${w}</td><td class="num">${a}</td><td class="num">${b}</td>${c.mode==='replace'?`<td class="num">${n==='sites'?'–':(c[n+'_deleted']||0)}</td>`:''}</tr>`; };
+  return `<div class="tw"><table><thead><tr><th></th><th>New</th><th>Updated</th>${c.mode==='replace'?'<th>Deleted</th>':''}</tr></thead><tbody>
+    ${part('sites','','Hospitals')}${part('patients','','Patients')}${part('eyes','','Eyes')}${part('visits','','Follow-up visits')}</tbody></table></div>
+    ${(c.new_site_codes||[]).length?`<p class="small">New hospital${c.new_site_codes.length>1?'s':''}: <b>${c.new_site_codes.map(esc).join(', ')}</b> — rename ${c.new_site_codes.length>1?'them':'it'} under Admin › Hospitals afterwards.</p>`:''}
+    ${c.hn_restored||c.hn_skipped?`<p class="small">HN: ${c.hn_restored||0} restored${c.hn_skipped?`, <b>${c.hn_skipped} not restored</b> (the backup comes from another Supabase project, or the HN is already used by another patient)`:''}.</p>`:''}
+    ${c.mode==='replace'&&c.kept_with_files?`<p class="small">${c.kept_with_files} patient(s) not in the backup are kept because files are attached to them.</p>`:''}`;
+};
+
+async function viewBackup(tabs){
+  await lastBackup();
+  const L = BK.last;
+  const R = BK.restore, I = BK.imp;
+  const nP = S.patients.length, nE = S.eyes.length, nV = S.visits.length;
+  return `<div class="head"><h1>Backup &amp; import</h1></div>${tabs}${backupBanner()}
+    <div class="card"><h2>Backup</h2>
+      <p>Downloads one file with every hospital, patient, eye and follow-up visit (now ${nP} patient${nP===1?'':'s'} · ${nE} eye${nE===1?'':'s'} · ${nV} visit${nV===1?'':'s'}) and the hospital lists.
+        The HN is inside only in encrypted form: it can be restored into this system, and no one can read it from the file.
+        Images and documents are <b>not</b> in the backup.</p>
+      <p class="muted small">Last backup: ${L?`${esc(dtShort(L.at))} (${daysSince(L.at)} day${daysSince(L.at)===1?'':'s'} ago)`:'never'}.
+        Make one at least once a week and keep the files somewhere safe (they contain clinical data).</p>
+      <div class="actions" style="justify-content:flex-start"><button class="btn pri" data-act="bkdownload">Download backup (.json)</button></div></div>
+
+    <div class="card" style="margin-top:16px"><h2>Restore from a backup</h2>
+      <p>Choose a backup file. You see what would change before anything is written; a backup of the current data is downloaded first, then the restore runs as one step (all or nothing).</p>
+      <div class="form" style="grid-template-columns:1fr">
+        <div class="f"><label for="bkFile">Backup file (.json)</label><input type="file" id="bkFile" accept=".json,application/json"></div>
+        <div class="f"><label>What to do with records that are <b>not</b> in the backup</label>
+          <label class="chk" style="text-transform:none;letter-spacing:0;font-size:14px;font-weight:400;color:inherit"><input type="radio" name="bkMode" value="merge" ${!R||R.mode!=='replace'?'checked':''}> Keep them — restore only what is in the file (safe)</label>
+          <label class="chk" style="text-transform:none;letter-spacing:0;font-size:14px;font-weight:400;color:inherit"><input type="radio" name="bkMode" value="replace" ${R&&R.mode==='replace'?'checked':''}> Delete them — make the database exactly like the backup</label></div>
+      </div>
+      <div id="bkPrev">${R?restorePreviewHtml():''}</div></div>
+
+    <div class="card" style="margin-top:16px"><h2>Import from Excel</h2>
+      <p>Adds and updates patients, eyes and visits from an Excel file in the Outcomes Analyzer layout — the “Registry for Analyzer” export, or the Analyzer’s own template (sheet <b>Data</b> with the field-name row).
+        Records already here are updated; a value left empty in the file never erases a saved one. Hospitals that do not exist yet are created from the <b>site</b> column.</p>
+      <div class="form" style="grid-template-columns:1fr 1fr">
+        <div class="f"><label for="imFile">Excel file (.xlsx)</label><input type="file" id="imFile" accept=".xlsx,.xls"></div>
+        <div class="f"><label for="imSite">Hospital for rows without a site</label><select id="imSite">${S.sites.map(s=>`<option value="${esc(s.code)}" ${I&&I.site===s.code?'selected':''}>${esc(s.code)} · ${esc(s.name)}</option>`).join('')}</select></div>
+      </div>
+      <div id="imPrev">${I?importPreviewHtml():''}</div></div>`;
+}
+
+/* ---------- restore ---------- */
+function restorePreviewHtml(){
+  const R = BK.restore;
+  if(R.err) return `<div class="banner bad">${esc(R.err)}</div>`;
+  if(!R.prev) return `<div class="muted"><span class="spin"></span> Checking ${esc(R.name)}…</div>`;
+  const b = R.data;
+  return `<div class="banner info" style="margin-top:12px"><b>${esc(R.name)}</b> · made ${esc(dtShort(b.created_at))} · ${b.patients.length} patients · ${b.eyes.length} eyes · ${b.visits.length} visits</div>
+    ${countTxt({...R.prev, mode:R.mode})}
+    ${R.mode==='replace'?`<div class="banner warn">“Delete them” removes ${R.prev.patients_deleted||0} patient(s), ${R.prev.eyes_deleted||0} eye(s) and ${R.prev.visits_deleted||0} visit(s) that were added after this backup.</div>`:''}
+    <div class="actions" style="justify-content:flex-start"><button class="btn pri" data-act="bkrestore">Restore now</button><button class="btn" data-act="bkcancel">Cancel</button></div>`;
+}
+async function restorePreview(){
+  const R = BK.restore; if(!R || R.err) return;
+  R.prev = null; $('#bkPrev').innerHTML = restorePreviewHtml();
+  const r = await S.sb.rpc('admin_restore_preview', {p:R.data, p_mode:R.mode});
+  if(r.error){ R.err = errText(r.error); } else R.prev = r.data;
+  $('#bkPrev').innerHTML = restorePreviewHtml();
+}
+async function readBackupFile(f){
+  BK.restore = {name:f.name, mode:($('input[name=bkMode]:checked')||{}).value||'merge'};
+  try{
+    const data = JSON.parse(await f.text());
+    if(!data || data.format!=='ziemer-clinical-data-backup' || !Array.isArray(data.patients)) throw new Error('This is not a Ziemer Clinical Data backup file.');
+    BK.restore.data = data;
+  }catch(e){ BK.restore.err = e instanceof SyntaxError ? 'The file is not a backup (.json) file.' : errText(e); }
+  $('#bkPrev').innerHTML = restorePreviewHtml();
+  await restorePreview();
+}
+async function runRestore(b){
+  const R = BK.restore; if(!R || !R.data) return;
+  const msg = R.mode==='replace'
+    ? `Make the database exactly like the backup of ${dtShort(R.data.created_at)}?\nRecords added after it will be deleted. A backup of the current data is downloaded first.`
+    : `Restore the backup of ${dtShort(R.data.created_at)}?\nRecords in the file are written back; other records are kept. A backup of the current data is downloaded first.`;
+  if(!confirm(msg)) return;
+  b.disabled = true; b.innerHTML = '<span class="spin"></span> Restoring…';
+  try{
+    await makeBackup('ziemer_before_restore');
+    const r = await S.sb.rpc('admin_restore', {p:R.data, p_mode:R.mode});
+    if(r.error) throw r.error;
+    BK.restore = null; await loadAll();
+    toast(`Restored: ${r.data.patients_new+r.data.patients_updated} patients · ${r.data.eyes_new+r.data.eyes_updated} eyes · ${r.data.visits_new+r.data.visits_updated} visits`);
+    render();
+  }catch(e){ toast(errText(e), true); b.disabled = false; b.textContent = 'Restore now'; }
+}
+
+/* ---------- Excel import ---------- */
+const VISIT_RE = new RegExp(`^(${VISITS.map(v=>v.k).join('|')})_(.+)$`);
+const ID_KEYS = new Set(['record_id','patient_id','side','gender','sex','site','birth_year','consent_status','consent_date']);
+const HN_LIKE = /^(?=(?:\D*\d){6})[0-9][0-9/-]*$/;       /* only digits (and - /), six or more digits */
+function cellDate(v){
+  if(v===null || v===undefined || v==='') return null;
+  if(v instanceof Date){ if(isNaN(v)) return null;
+    const t = new Date(Math.round((v.getTime() - v.getTimezoneOffset()*60000)/864e5)*864e5);   /* the calendar day meant, any time zone */
+    return t.toISOString().slice(0,10); }
+  if(typeof v==='number'){ const o = XLSX.SSF.parse_date_code(v); return o ? `${o.y}-${String(o.m).padStart(2,'0')}-${String(o.d).padStart(2,'0')}` : null; }
+  const s = String(v).trim();
+  let m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s); if(m) return `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;
+  m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(s);                    /* dd/mm/yyyy, as the Registry shows dates */
+  if(m){ let y = +m[3]; if(y > 2400) y -= 543;                           /* Buddhist year */
+    return `${y}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`; }
+  return null;
+}
+function cellValue(f, v){
+  if(v===null || v===undefined || (typeof v==='string' && v.trim()==='')) return undefined;
+  if(f && f.t==='date') return cellDate(v) ?? undefined;
+  if(f && (f.t==='num' || f.t==='int')){ const n = typeof v==='number' ? v : numVal(v); return n===null ? String(v).trim() : n; }
+  if(v instanceof Date) return cellDate(v);
+  if(f) return typeof v==='string' ? v.trim() : String(v);
+  return typeof v==='string' ? v.trim() : v;
+}
+function parseImport(wb, fallbackSite){
+  const ws = wb.Sheets['Data'] || wb.Sheets[wb.SheetNames[0]];
+  const aoa = XLSX.utils.sheet_to_json(ws, {header:1, raw:true, defval:null, blankrows:false});
+  const hi = aoa.slice(0, 8).findIndex(r => r && r.includes('patient_id') && (r.includes('side') || r.includes('record_id')));
+  if(hi < 0) throw new Error('No field-name row found: the Data sheet needs a row with patient_id, side, surgery_date … (the Outcomes Analyzer layout).');
+  const keys = aoa[hi].map(k => k===null ? null : String(k).trim());
+  const out = {sites:new Map(), patients:new Map(), eyes:new Map(), visits:[]}, skipped = [], warn = new Set();
+  aoa.slice(hi+1).forEach((row, i) => {
+    const R = {}; keys.forEach((k, j) => { if(k) R[k] = row[j]; });
+    const line = hi + i + 2;
+    if(Object.values(R).every(v => v===null || v==='')) return;
+    const rec = String(R.record_id ?? '').trim();
+    const side = String(R.side ?? (/-(OD|OS)$/i.exec(rec)||[])[1] ?? '').trim().toUpperCase();
+    const code = String(R.patient_id ?? rec.replace(/-(OD|OS)$/i,'')).trim();
+    const site = String(R.site ?? '').trim() || fallbackSite;
+    if(!code) return skipped.push(`Row ${line}: no patient_id`);
+    if(!/^[A-Za-z0-9_-]{1,30}$/.test(code)) return skipped.push(`Row ${line}: patient code “${code}” — letters, digits, - and _ only`);
+    if(!['OD','OS'].includes(side)) return skipped.push(`Row ${line} (${code}): side must be OD or OS`);
+    if(!site) return skipped.push(`Row ${line} (${code}): no site and no hospital chosen`);
+    if(!/^[A-Za-z0-9_-]{1,20}$/.test(site)) return skipped.push(`Row ${line} (${code}): site “${site}” is not a valid hospital code`);
+    if(HN_LIKE.test(code)) warn.add(code);
+    out.sites.set(site, {code:site});
+    const g = String(R.gender ?? R.sex ?? '').trim().toUpperCase();
+    const sex = g==='F'||g==='FEMALE' ? 'F' : g==='M'||g==='MALE' ? 'M' : g ? 'Other' : null;
+    const eye = {}, vis = {};
+    for(const [k, v] of Object.entries(R)){
+      if(ID_KEYS.has(k)) continue;
+      const m = VISIT_RE.exec(k);
+      if(m){ const val = cellValue(VF[m[2]], v); if(val!==undefined) (vis[m[1]] ||= {})[m[2]] = val; continue; }
+      let val = cellValue(EF[k], v); if(val===undefined) continue;
+      if(k==='meds' && typeof val==='string'){ try{ val = JSON.parse(val); }catch(_){ } }
+      eye[k] = val;
+    }
+    const sy = eye.surgery_date ? Number(eye.surgery_date.slice(0,4)) : null;
+    const by = R.birth_year ? Number(R.birth_year) : (sy && typeof eye.age_years==='number' ? sy - eye.age_years : null);
+    const pk = site+'|'+code, prev = out.patients.get(pk);
+    out.patients.set(pk, {site, code, sex: sex ?? (prev && prev.sex) ?? null, birth_year: by ?? (prev && prev.birth_year) ?? null});
+    if(out.eyes.has(pk+'|'+side)) skipped.push(`Row ${line} (${code}-${side}): the same eye appears again — the later row is used`);
+    out.eyes.set(pk+'|'+side, {site, patient:code, side, data:eye});
+    for(const [vk, d] of Object.entries(vis)){
+      delete d.days;
+      if(d.dna===true || String(d.dna).toUpperCase()==='TRUE') d.dna = true; else delete d.dna;
+      if(!Object.keys(d).length) continue;
+      if(d.date && eye.surgery_date) d.days = daysBetween(eye.surgery_date, d.date);
+      out.visits = out.visits.filter(x => !(x.site===site && x.patient===code && x.side===side && x.visit===vk));
+      out.visits.push({site, patient:code, side, visit:vk, data:d});
+    }
+  });
+  return {payload:{format:'ziemer-import', version:1, sites:[...out.sites.values()], patients:[...out.patients.values()], eyes:[...out.eyes.values()], visits:out.visits},
+          skipped, hnLike:[...warn]};
+}
+function importPreviewHtml(){
+  const I = BK.imp;
+  if(I.err) return `<div class="banner bad">${esc(I.err)}</div>`;
+  if(!I.prev) return `<div class="muted"><span class="spin"></span> Reading ${esc(I.name)}…</div>`;
+  const p = I.payload;
+  return `<div class="banner info" style="margin-top:12px"><b>${esc(I.name)}</b> · ${p.patients.length} patients · ${p.eyes.length} eyes · ${p.visits.length} visits</div>
+    ${countTxt({...I.prev, mode:'merge'})}
+    ${I.hnLike.length?`<div class="banner warn"><b>${I.hnLike.length} patient code(s) look like hospital numbers</b> (${I.hnLike.slice(0,5).map(esc).join(', ')}${I.hnLike.length>5?' …':''}).
+      A patient code is visible to the administrator and goes into exports; the HN belongs in the HN field, which only the hospital can see.
+      If these are HNs, give the patients codes such as ${esc((p.patients[0]||{}).site||'LPH')}-01 in the file before importing.</div>`:''}
+    ${I.skipped.length?`<div class="banner warn"><b>${I.skipped.length} row(s) not imported</b><ul class="small" style="margin:6px 0 0">${I.skipped.slice(0,20).map(s=>`<li>${esc(s)}</li>`).join('')}${I.skipped.length>20?'<li>…</li>':''}</ul></div>`:''}
+    <div class="actions" style="justify-content:flex-start"><button class="btn pri" data-act="imapply" ${p.eyes.length?'':'disabled'}>Import ${p.eyes.length} eye${p.eyes.length===1?'':'s'}</button><button class="btn" data-act="imcancel">Cancel</button></div>`;
+}
+async function readImportFile(f){
+  BK.imp = {name:f.name, site:$('#imSite') ? $('#imSite').value : ''};
+  $('#imPrev').innerHTML = importPreviewHtml();
+  try{
+    const X = await xlsxLib();
+    const wb = X.read(await f.arrayBuffer(), {type:'array', cellDates:true});
+    Object.assign(BK.imp, parseImport(wb, BK.imp.site));
+    if(!BK.imp.payload.eyes.length) throw new Error('No rows with a patient and an eye were found in the file.' + (BK.imp.skipped.length ? ' ' + BK.imp.skipped.slice(0,3).join(' · ') : ''));
+    const r = await S.sb.rpc('admin_restore_preview', {p:BK.imp.payload, p_mode:'merge'});
+    if(r.error) throw r.error;
+    BK.imp.prev = r.data;
+  }catch(e){ BK.imp.err = errText(e); }
+  $('#imPrev').innerHTML = importPreviewHtml();
+}
+async function runImport(b){
+  const I = BK.imp; if(!I || !I.payload) return;
+  if(!confirm(`Import ${I.payload.eyes.length} eyes from ${I.name}?\nA backup of the current data is downloaded first.`)) return;
+  b.disabled = true; b.innerHTML = '<span class="spin"></span> Importing…';
+  try{
+    await makeBackup('ziemer_before_import');
+    const r = await S.sb.rpc('admin_restore', {p:I.payload, p_mode:'merge'});
+    if(r.error) throw r.error;
+    BK.imp = null; await loadAll();
+    toast(`Imported: ${r.data.patients_new} new patients · ${r.data.eyes_new} new eyes · ${r.data.eyes_updated} updated · ${r.data.visits_new+r.data.visits_updated} visits`);
+    render();
+  }catch(e){ toast(errText(e), true); b.disabled = false; b.textContent = 'Import'; }
+}
+
+document.addEventListener('change', ev => {
+  const t = ev.target;
+  if(t.id==='bkFile' && t.files[0]) readBackupFile(t.files[0]);
+  else if(t.name==='bkMode' && BK.restore){ BK.restore.mode = t.value; restorePreview(); }
+  else if(t.id==='imFile' && t.files[0]) readImportFile(t.files[0]);
+  else if(t.id==='imSite' && BK.imp && $('#imFile').files[0]) readImportFile($('#imFile').files[0]);
+});
+document.addEventListener('click', async ev => {
+  const b = ev.target.closest && ev.target.closest('[data-act]'); if(!b) return;
+  const a = b.dataset.act;
+  try{
+    if(a==='bkdownload'){ b.disabled = true; await makeBackup(); toast('Backup downloaded'); render(); }
+    else if(a==='bkrestore') await runRestore(b);
+    else if(a==='bkcancel'){ BK.restore = null; render(); }
+    else if(a==='imapply') await runImport(b);
+    else if(a==='imcancel'){ BK.imp = null; render(); }
+  }catch(e){ b.disabled = false; toast(errText(e), true); }
 });
 /* =====================================================================
    Wiring + boot

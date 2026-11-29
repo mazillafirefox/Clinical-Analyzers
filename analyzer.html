@@ -3902,7 +3902,7 @@ const RG_EYE_SECTIONS = [
     {k:'pre_km', l:'Km (D)', t:'num', dp:2, min:30, max:60},
     {k:'pre_pachy_thin', l:'Pachymetry (µm)', t:'int', min:300, max:800},
     {k:'pre_q8', l:'Q-value (8 mm)', t:'num', dp:2, min:-3, max:3},
-    {k:'pre_wtw', l:'WTW (mm)', t:'num', dp:1, min:9, max:15},
+    {k:'pre_wtw', l:'WTW (mm)', t:'num', dp:2, min:9, max:15},
     {k:'pre_iop', l:'IOP (mmHg)', t:'num', dp:1, min:1, max:80},
     {k:'pre_iop_m', l:'IOP method', t:'sel', opts:RG_IOP_METHODS, def:RG_IOP_DEFAULT},
     {k:'pre_comments', l:'Pre-op notes', t:'text', wide:1}
@@ -4315,6 +4315,7 @@ function rgVisitCols(e){
     const c = {};
     for(const f of RG_VISIT_FIELDS){ const v = o[`${V.k}_${f.k}`]; if(v!==null && v!==undefined && v!=='') c[f.k] = rgStr(f, v); }
     if(!c.cx) c.cx = 'None';
+    if(!c.iop_m && rgHadVisit(e, V.k)) c.iop_m = c.iop ? RG_IOP_DEFAULT : '';   /* saved without a method = not measured */
     cols[V.k] = c;
   }
   return cols;
@@ -4422,7 +4423,7 @@ function renderEntry(){
       <span>${state.dirty ? 'Entries so far exist only in this browser tab.' : 'Everything is written to a file.'}</span>
       <button class="btn ${state.dirty?'btn-primary':'btn-light'}" id="entrySaveFile">Save data file (.xlsx)</button>
     </div>`;
-  if(entry.mode==='followup' && entry.focus){ const f = $(`#rv_${entry.focus}_S`); if(f && entry.focusNow){ entry.focusNow = false; f.focus(); f.scrollIntoView({block:'nearest', inline:'center'}); } }
+  if(entry.mode==='followup' && entry.focus){ const f = $(`#rv_${entry.focus}_S`); if(f && entry.focusNow){ entry.focusNow = false; f.focus({preventScroll:true}); f.scrollIntoView({block:'center', inline:'center'}); } }
 }
 
 /* ---------- save ---------- */
@@ -4520,6 +4521,7 @@ function rgEyeValues(e){
   for(const f of RG_EYE_FIELDS){ const s = rgStr(f, o[f.k]); if(s!=='') V[f.k] = s; }
   V.patient_id = e.patient; V.side = e.side; V.site = e.site==='Unspecified' ? '' : e.site; V.gender = e.gender || '';
   if(!V.surgery_date && e.sdate) V.surgery_date = isoDate(e.sdate);
+  if(!V.pre_iop_m) V.pre_iop_m = V.pre_iop ? RG_IOP_DEFAULT : '';          /* saved without a method = not measured */
   return V;
 }
 function loadEyeIntoForm(id){
@@ -4587,7 +4589,7 @@ function rgVaExplain(v){
 function rgCloseAsk(){ const o = $('#rgAsk'); if(o) o.remove(); }
 function rgVaAsk(i){
   closeVaMenus();
-  const v = rgVaNorm(i.value), back = document.activeElement !== i ? document.activeElement : null, {html, alt} = rgVaExplain(v);
+  const v = rgVaNorm(i.value), {html, alt} = rgVaExplain(v);
   rgCloseAsk();
   const ov = document.createElement('div'); ov.id = 'rgAsk'; ov.className = 'rg-ov';
   ov.innerHTML = `<div class="rg-md" role="dialog" aria-modal="true" aria-labelledby="rgAskT"><h3 id="rgAskT">Check the visual acuity</h3>
@@ -4598,8 +4600,8 @@ function rgVaAsk(i){
   const ok = val => { (entry.vaOk ||= new Set()).add(rgVaKey(i)+'|'+rgVaNorm(val)); };
   ov.addEventListener('click', ev => { const b = ev.target.closest('[data-vax]'); if(!b) return;
     const k = b.dataset.vax; rgCloseAsk();
-    if(k==='ok'){ ok(v); back && back.focus && back.focus(); }
-    else if(k==='alt'){ i.value = alt; ok(alt); i.dispatchEvent(new Event('input',{bubbles:true})); back && back.focus && back.focus(); }
+    if(k==='ok'){ ok(v); i.focus(); }
+    else if(k==='alt'){ i.value = alt; ok(alt); i.dispatchEvent(new Event('input',{bubbles:true})); i.focus(); }
     else { i.focus(); i.select(); }
   });
   const y = ov.querySelector('[data-vax=ok]');
@@ -4614,6 +4616,11 @@ document.addEventListener('keydown', ev => {
   const y = $('#rgAsk [data-vax=ok]'); if(!y || $('#rgAsk').contains(ev.target)) return;
   ev.preventDefault(); ev.stopPropagation(); y.click();
 }, true);
+document.addEventListener('input', ev => {
+  const i = ev.target, f = i.dataset && i.dataset.f; if((f!=='pre_iop' && f!=='iop') || !i.value.trim() || !i.closest('#rgForm, #entryWrap, .rg-fu, body')) return;
+  const m = f==='pre_iop' ? document.querySelector('[data-f="pre_iop_m"]') : document.querySelector(`#rv_${i.dataset.v}_iop_m`);
+  if(m && m.tagName==='SELECT' && !m.value){ m.value = RG_IOP_DEFAULT; m.dispatchEvent(new Event('input', {bubbles:true})); m.dispatchEvent(new Event('change', {bubbles:true})); }
+});
 function rgVaGate(scope){ if(!scope) return false; const i = $$('input.rg-va', scope).find(rgVaNeedsAsk); if(i){ rgVaAsk(i); return true; } return false; }
 document.addEventListener('change', ev => { const i = ev.target;
   if(i.classList && i.classList.contains('rg-va') && !$('#rgAsk') && rgVaNeedsAsk(i)) setTimeout(()=>{ if(!$('#rgAsk') && rgVaNeedsAsk(i)) rgVaAsk(i); }, 0); });
