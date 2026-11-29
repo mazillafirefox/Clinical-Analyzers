@@ -1442,13 +1442,13 @@ function selectOneEligiblePerPatient(eligible){
 }
 /* eligibility is determined before follow-up availability; research eye selection therefore
    cannot switch eyes simply because the originally selected eye missed a visit. */
-function cohort(){
-  const [lo,hi]=visitWindow(state.visit);
+function cohort(vk=state.visit){
+  const [lo,hi]=visitWindow(vk);
   let base=baseEligibleEyes();
   if(state.eye==='one'||state.eye==='first') base=selectOneEligiblePerPatient(base);
   const out=[];
   for(const e of base){
-    const v=e.visits[state.visit];if(!v||(v.S===null&&v.udva===null&&v.cdva===null))continue;   /* acuity-only visits (e.g. day 1 without manifest) count for the acuity graphs; refraction graphs use the eyes that have a manifest */
+    const v=e.visits[vk];if(!v||(v.S===null&&v.udva===null&&v.cdva===null))continue;   /* acuity-only visits (e.g. day 1 without manifest) count for the acuity graphs; refraction graphs use the eyes that have a manifest */
     if(state.oEnh&&e.enh&&e.enhDate&&v.date&&v.date>=e.enhDate)continue;
     if(state.oWindow&&v.days!==null&&(v.days<lo||v.days>hi))continue;
     out.push(Object.assign(Object.create(Object.getPrototypeOf(e)),e,{v}));
@@ -2618,11 +2618,22 @@ function activeFilterChips(){
     `<span class="chipf">${esc(t)}<b data-clear="${k}" title="Remove">×</b></span>`).join('');
 }
 
+/* the visit list counts the eyes the filters on the left select (as the bar above does), with the file total beside it when different */
+function visitCounts(){
+  const sel = $('#fVisit'); if(!sel) return;
+  for(const o of sel.options){
+    const V = VISITS.find(v=>v.k===o.value); if(!V) continue;
+    const all = state.raw.filter(e=>e.visits[V.k]).length, n = cohort(V.k).length;
+    o.textContent = `${V.en} post-op — ${n===all ? n : `${n} of ${all}`} eyes`;
+    o.disabled = !all;
+  }
+}
 function render(){
   const co = cohort();
   const V = VISITS.find(v=>v.k===state.visit);
   const [lo,hi] = visitWindow(state.visit);
   activeFilterChips();
+  visitCounts();
   const reo=$('#researchEyeOpts'); if(reo) reo.hidden=!(state.eye==='one'||state.eye==='first');
   $('#countBox').innerHTML = `Analysing ${co.length} eyes / ${new Set(co.map(e=>e.patient)).size} patients<br>
     of ${state.raw.length} eyes in file${state.oWindow?`<br>window ${lo}–${hi} days`:''}${(()=>{const n=co.filter(e=>e.v.S===null).length;

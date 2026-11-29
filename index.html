@@ -824,6 +824,8 @@ function patientForm(p){
     <div id="pErr"></div>
     <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn pri" id="pSave">${editing?'Save':'Create patient'}</button></div>`);
   const sel = $('#pSite', m);
+  /* a consent date means consent was given: "Pending" turns into "Given" by itself */
+  $('#pConsentDate', m).addEventListener('change', ()=>{ const c = $('#pConsent', m); if($('#pConsentDate', m).value && c.value==='pending') c.value = 'given'; });
   sel && sel.addEventListener('change', ()=>{ const s=siteById(sel.value); $('#pPrefix',m).textContent=s.code+'-'; $('#pNum',m).value=nextPatientNo(sel.value); });
   $('#pSave', m).onclick = async ()=>{
     const btn=$('#pSave',m); btn.disabled=true;
@@ -836,6 +838,7 @@ function patientForm(p){
       const cDate = $('#pConsentDate',m).value; if(cDate && dateErr({}, cDate)) throw new Error('Consent date: '+dateErr({}, cDate)+'.');
       const row = {sex:$('#pSex',m).value||null, birth_year:birth, consent_status:$('#pConsent',m).value,
                    consent_date:$('#pConsentDate',m).value||null};
+      if(row.consent_date && row.consent_status==='pending') row.consent_status = 'given';
       const hnIn = canHN ? $('#pHN',m).value.trim() : '';                /* checked before anything is saved */
       if(hnIn && !/^[A-Za-z0-9][A-Za-z0-9\/-]{0,19}$/.test(hnIn)) throw new Error('HN: letters, digits, - and / only (max 20), no spaces.');
       let id = p && p.id;
@@ -941,15 +944,16 @@ function viewFollowup(){
   }
   const order = {due:0, soon:1, overdue:2};
   const shown = items.filter(x=> fuFilter==='all' || (fuFilter==='action' ? x.f.status!=='overdue' : x.f.status===fuFilter))
-    .sort((a,b)=>order[a.f.status]-order[b.f.status] || a.f.to.localeCompare(b.f.to));
+    .sort((a,b)=>String(a.p.patient_code).localeCompare(String(b.p.patient_code), undefined, {numeric:true}) || String(a.e.side).localeCompare(String(b.e.side))
+                 || VISITS.findIndex(v=>v.k===a.f.k) - VISITS.findIndex(v=>v.k===b.f.k));   /* same order as Patients */
   const n = s => items.filter(x=>x.f.status===s).length;
   const nDna = S.eyes.filter(e=>!(isAdmin() && S.siteFilter!=='all' && e.site_id!==S.siteFilter)).reduce((k,e)=>k+followUps(e).filter(f=>f.status==='dna').length, 0);
-  return `<div class="head"><div><h1>Follow-up</h1><div class="muted">Visit windows follow the Analyzer: nominal day ±25% (at least ±2 days).</div></div><span class="sp"></span>
+  return `<div class="head"><div><h1>Follow-up</h1><div class="muted">“Due between” is the window in which a visit still counts in the Outcomes Analyzer: the planned day ±25% (at least ±2 days), e.g. 1 Week = day 5–9.</div></div><span class="sp"></span>
     <div class="toolbar">${isAdmin()?`<select id="siteFilter"><option value="all">All hospitals</option>${S.sites.map(s=>`<option value="${s.id}" ${S.siteFilter===s.id?'selected':''}>${esc(s.code)}</option>`).join('')}</select>`:''}
     ${nDna?`<span class="muted small" title="Visits marked did not attend">${nDna} did not attend</span>`:''}
     <div class="seg" id="fuSeg">${[['action',`To do (${n('due')+n('soon')})`],['due',`Due now (${n('due')})`],['soon',`Next 14 days (${n('soon')})`],['overdue',`Missed (${n('overdue')})`]]
       .map(([k,l])=>`<button data-fu="${k}" class="${fuFilter===k?'on':''}">${l}</button>`).join('')}</div></div></div>
-    ${shown.length?`<div class="tw"><table><thead><tr><th>Status</th><th>Patient</th><th>Eye</th><th>Procedure</th><th>Surgery</th><th>Visit</th><th>Window</th><th></th></tr></thead><tbody>
+    ${shown.length?`<div class="tw"><table><thead><tr><th>Status</th><th>Patient</th><th>Eye</th><th>Procedure</th><th>Surgery</th><th>Next visit</th><th title="The visit counts in the Outcomes Analyzer when it falls between these dates: planned day ±25% (at least ±2 days)">Due between</th><th></th></tr></thead><tbody>
     ${shown.map(({p,e,f})=>`<tr><td>${STATUS_BADGE[f.status]}</td><td class="mono"><a href="#/patient/${p.id}">${esc(p.patient_code)}</a></td><td>${esc(e.data.side)}</td>
       <td>${esc(e.data.procedure||'')}</td><td>${dmy(e.data.surgery_date)}</td><td><b>${f.en}</b></td><td>${dmy(f.from)} – ${dmy(f.to)}</td>
       <td class="nowrap">${isEditor()?`<a class="btn sm" href="#/visit/${e.id}/${f.k}">Record</a>${f.status==='overdue'?` <button class="btn sm" data-act="dna" data-eye="${e.id}" data-code="${f.k}" title="The patient did not come for this visit">Did not attend</button>`:''}`:''}</td></tr>`).join('')}</tbody></table></div>`
@@ -986,9 +990,9 @@ function viewSetup(siteParam){
   const usedD = [...new Set(used.map(e=>e.data.device_serial).filter(Boolean))].filter(v=>!D.some(d=>deviceValue(d)===v));
   const count = (k, v) => used.filter(e=>e.data[k]===v).length;
   const MD = setupSt.medications, medUse = id => used.filter(e=>medsOf(e.data).some(m=>m.med_id===id)).length;
-  return `<div class="head"><div><h1>Hospital lists</h1>
-      <div class="muted">${esc(site.code)} · ${esc(site.name)} · surgeons, devices and medications offered as choices in the eye form.</div></div>
-    <span class="sp"></span>${isAdmin()?`<select id="setupSite">${S.sites.map(s=>`<option value="${s.id}" ${s.id===siteId?'selected':''}>${esc(s.code)} · ${esc(s.name)}</option>`).join('')}</select>`:''}</div>
+  return `<div class="head" style="flex-wrap:nowrap;align-items:center;margin-bottom:4px"><h1 style="margin:0">Hospital lists</h1>
+    <span class="sp"></span>${isAdmin()?`<select id="setupSite" title="${esc(site.code+' · '+site.name)}" style="width:340px;max-width:50vw;flex:none;text-overflow:ellipsis">${S.sites.map(s=>`<option value="${s.id}" ${s.id===siteId?'selected':''}>${esc(s.code)} · ${esc(s.name)}</option>`).join('')}</select>`:''}</div>
+    <p class="muted" style="margin:0 0 16px">Surgeons, devices and medications offered as choices in the eye form of <b>${esc(site.code)}</b> · ${esc(site.name)}.</p>
     ${setupSt.dirty?'<div class="banner warn">Unsaved changes.</div>':''}
     <div class="card" id="setupForm"><h2>Devices</h2>
       <div class="tw"><table class="st"><thead><tr><th>Laser / model <b>*</b></th><th>Serial no.</th><th>Eyes</th><th></th></tr></thead><tbody>
