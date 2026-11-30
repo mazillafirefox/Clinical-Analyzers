@@ -4097,8 +4097,7 @@ function catalogCardHtml(){
   const ownTotal = S.sites.reduce((n,s)=>n + (((s.settings||{}).medications)||[]).length, 0);
   for(const id of [...catUI.sel]) if(!C.some(x=>x.id===id)) catUI.sel.delete(id);
   const nSel = catUI.sel.size, allVis = V.length && V.every(x=>catUI.sel.has(x.id));
-  const order = new Map(MED_GROUPS.map(([g],i)=>[g,i]));
-  const rows = [...V].sort((a,b)=>(order.get(a.grp)??99)-(order.get(b.grp)??99) || String(a.code).localeCompare(String(b.code), undefined, {numeric:true}));
+  const rows = [...V].sort((a,b)=>String(a.code||'~').localeCompare(String(b.code||'~'), undefined, {numeric:true}));   /* by ID */
   return `<div class="card" id="catForm" style="margin-top:16px"><h2>Shared medication list · all hospitals</h2>
     <p class="muted small" style="margin:2px 0 10px">Kept here once; each hospital ticks the drugs it uses. Click a drug to see or edit all its details; renaming it renames it in every hospital’s saved records.
       A drug in use cannot be deleted — set it inactive and it is no longer offered for new records.</p>
@@ -4182,6 +4181,7 @@ async function catExport(items, tag){
   const hosp = id => S.sites.filter(s=>((s.settings||{}).med_use||[]).includes(id)).map(s=>s.code).join(', ');
   const head = CAT_FIELDS.map(f=>f[1]).concat(['Active','Hospitals','Eyes']);
   const rows = items.map(x=>CAT_FIELDS.map(([k])=>k==='grp' ? grpLabel(x.grp) : (x[k]===''?null:x[k])).concat([x.active?'Yes':'No', hosp(x.id), medEyes(x.id, S.eyes)]));
+  rows.sort((a,b)=>String(a[0]||'~').localeCompare(String(b[0]||'~'), undefined, {numeric:true}));
   const ws = X.utils.aoa_to_sheet([head, ...rows]);
   ws['!cols'] = head.map((h,i)=>({wch: [6,22,38,16,12,26,26,12,12,14,12,10,10,8,14,6][i] || 12}));
   ws['!autofilter'] = {ref: `A1:${X.utils.encode_col(head.length-1)}${rows.length+1}`};
