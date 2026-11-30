@@ -720,7 +720,7 @@ function topBar(active){
   return `<header class="top">
     <img src="${LOGO_WHITE}" alt="Ziemer">
     <span class="app">Clinical Data</span>
-    <nav class="nav">${tab('patients','Patients')}${tab('followup','Follow-up', navBadge(nc.due+nc.missed, nc.missed>0, `${nc.due} due now · ${nc.missed} missed (not recorded, window passed)`))}${tab('analyzer','Outcomes Analyzer')}${isEditor()?tab('setup','Hospital lists'):''}${isAdmin()?tab('admin','Admin', navBadge(nc.pending, false, `${nc.pending} account request(s) waiting for approval`)):''}
+    <nav class="nav">${tab('patients','Patients')}${tab('followup','Follow-up', navBadge(nc.due+nc.missed, nc.missed>0, `${nc.due} due now · ${nc.missed} missed (not recorded, window passed)`))}${tab('analyzer','Outcomes Analyzer')}${isEditor()?tab('setup','Hospital lists', navBadge(nc.ownMeds, false, `${nc.ownMeds} drug(s) added by hospitals, not in the shared list yet`)):''}${isAdmin()?tab('admin','Admin', navBadge(nc.pending, false, `${nc.pending} account request(s) waiting for approval`)):''}
       ${tab('account','Account')}</nav>
     <span class="sp"></span>
     <div class="who"><b>${esc(S.profile.full_name||S.user.email)}</b><br>
@@ -3938,7 +3938,8 @@ function idleSettingHtml(){
 function navCounts(){
   let due = 0, missed = 0;
   for(const e of S.eyes||[]) for(const f of followUps(e)){ if(f.status==='due') due++; else if(f.status==='overdue') missed++; }
-  return {due, missed, pending: S.pendingAccounts||0};
+  const ownMeds = isAdmin() ? S.sites.reduce((n,s)=>n + (((s.settings||{}).medications)||[]).length, 0) : 0;
+  return {due, missed, pending: S.pendingAccounts||0, ownMeds};
 }
 function navBadge(n, red, title){ return n ? ` <span class="nb${red?' red':''}" title="${esc(title)}">${n}</span>` : ''; }
 async function loadPendingAccounts(){
@@ -3989,6 +3990,12 @@ function catRead(){
   for(const m of catSt.items||[]){ const gn=$(`[data-cgn="${m.id}"]`), tn=$(`[data-ctn="${m.id}"]`), g=$(`[data-cg="${m.id}"]`), a=$(`[data-ca="${m.id}"]`);
     if(gn) m.generic=gn.value.trim(); if(tn) m.trade=tn.value.trim(); if(g) m.grp=g.value; if(a) m.active=a.checked; m.name = medName(m); }
 }
+/* the shared entry a hospital's own drug would merge into (same rule as the database) */
+function catMatch(m){
+  const lo = v => String(v||'').trim().toLowerCase(), s = medSplit(m);
+  return medCatalog().find(c=>c.grp===m.grp && s.generic && lo(medSplit(c).generic)===lo(s.generic) && lo(medSplit(c).trade)===lo(s.trade))
+      || medCatalog().find(c=>c.grp===m.grp && lo(c.name)===lo(medName({...m, ...s})));
+}
 const medEyes = (id, eyes) => eyes.filter(e=>medsOf(e.data).some(m=>m.med_id===id)).length;
 const medLabel = x => { const s = medSplit(x); return s.trade && s.generic ? `${esc(s.trade)} <span class="muted">${esc(s.generic)}</span>` : esc(s.trade||s.generic||x.name||''); };
 
@@ -4005,8 +4012,8 @@ function medsSetupHtml(siteId, used){
     <h3 class="sub">From the shared list</h3>
     <p class="muted small" style="margin:2px 0 8px">Tick the drugs this hospital uses; only ticked drugs are offered in the eye form. The shared list is the same for every hospital${isAdmin()?' — edit it in the card below.':' and kept by the administrator.'}</p>
     ${cat.length ? `<div class="medgrid">${groups}</div>` : `<div class="muted">The shared list is still empty${isAdmin()?' — create it in the card below, or move the hospitals’ own lists into it.':'.'}</div>`}
-    <h3 class="sub" style="margin-top:18px">This hospital only</h3>
-    <p class="muted small" style="margin:2px 0 8px">For a drug no other hospital uses.${isAdmin()?'':' Drugs that several hospitals use belong in the shared list: ask the administrator.'}</p>
+    <h3 class="sub" style="margin-top:18px">Not in the shared list yet</h3>
+    <p class="muted small" style="margin:2px 0 8px">Choose from the shared list first. When a drug is missing, add it here: it can be used right away, and the administrator sees it and can move it into the shared list (it then stays ticked for this hospital).</p>
     <div class="tw"><table class="st"><thead><tr><th>Generic name <b>*</b></th><th>Trade name</th><th style="width:170px">Group <b>*</b></th><th>Active</th><th>Eyes</th><th></th></tr></thead><tbody>
     ${MED_GROUPS.flatMap(([g])=>own.filter(m=>m.grp===g)).concat(own.filter(m=>!MED_GRP[m.grp])).map(m=>`<tr><td><input type="text" data-mgn="${m.id}" value="${esc(m.generic||'')}" placeholder="e.g. prednisolone acetate 1%"></td>
       <td><input type="text" data-mtn="${m.id}" value="${esc(m.trade||'')}" placeholder="e.g. Pred Forte"></td>
@@ -4041,9 +4048,19 @@ function catalogCardHtml(){
     </tbody></table></div>
     <div class="actions left">${MED_GROUPS.map(([g,l])=>`<button class="btn sm" data-act="catadd" data-grp="${g}">+ ${l}</button>`).join('')}
       ${C.length?'':'<button class="btn sm" data-act="catex">Start from an example list</button>'}</div>
-    ${ownTotal?`<div class="banner info" style="margin-top:12px">The hospitals still have ${ownTotal} drug(s) of their own.
-      <button class="btn sm" data-act="catcollect">Move them into the shared list</button>
-      <span class="small muted">The same drug at several hospitals becomes one entry; each hospital keeps it ticked; saved records point to the shared entry.</span></div>`:''}
+    ${ownTotal?(()=>{
+      const rows = S.sites.flatMap(s=>(((s.settings||{}).medications)||[]).map(m=>({s, m:{...m, ...medSplit(m)}})));
+      return `<div style="margin-top:18px;padding:12px 14px;border:1px solid #F2C46D;border-radius:8px;background:#FFFBF1">
+        <h3 class="sub" style="margin:0">Added by hospitals · not in the shared list yet (${ownTotal})</h3>
+        <p class="small muted" style="margin:4px 0 8px">“Add to shared list” moves the drug here, keeps it ticked for that hospital and points its saved records to the shared entry.
+          When the same drug is already in the list, it is merged into that entry instead.</p>
+        <div class="tw"><table class="st"><thead><tr><th>Hospital</th><th>Drug</th><th>Group</th><th>Eyes</th><th></th></tr></thead><tbody>
+        ${rows.map(({s,m})=>{ const same = catMatch(m), n = medEyes(m.id, S.eyes.filter(e=>e.site_id===s.id)); return `<tr>
+          <td class="mono"><b>${esc(s.code)}</b></td><td>${medLabel(m)}</td><td>${esc(MED_GRP[m.grp]||m.grp)}</td><td class="num">${n}</td>
+          <td class="nowrap"><button class="btn sm pri" data-act="catpromote" data-site="${s.id}" data-id="${esc(m.id)}">${same?'Merge into the shared one':'Add to shared list'}</button>
+            ${same?`<div class="small muted">same as ${esc(medName(same))}</div>`:''}</td></tr>`; }).join('')}
+        </tbody></table></div>
+        ${ownTotal>1?`<div class="actions left"><button class="btn sm" data-act="catcollect">Add all ${ownTotal} to the shared list</button></div>`:''}</div>`; })():''}
     <div class="actions"><button class="btn" data-act="catreset">Discard changes</button><button class="btn pri" data-act="catsave">Save shared list</button></div></div>`;
 }
 
@@ -4071,10 +4088,18 @@ document.addEventListener('click', async ev => {
       if(r.data.renamed) await loadAll();
       catLoad(); toast(r.data.renamed ? `Shared list saved · new names written into ${r.data.renamed} eye(s)` : 'Shared list saved'); render();
     }
+    else if(a==='catpromote'){
+      if(catSt.dirty) return toast('Save or discard the changes in the shared list first.', true);
+      if(setupSt.dirty && setupSt.siteId===b.dataset.site) return toast('Save or discard the changes of this hospital first.', true);
+      b.disabled = true;
+      const r = await S.sb.rpc('admin_med_promote', {p_site:b.dataset.site, p_med_id:b.dataset.id}); if(r.error){ b.disabled = false; throw r.error; }
+      await Promise.all([loadAll(), loadAppSettings()]); catLoad(); if(!setupSt.dirty) setupLoad(setupSt.siteId);
+      toast(`${r.data.name}: ${r.data.added?'added to the shared list':'merged into the shared entry'} and ticked for ${(siteById(b.dataset.site)||{}).code||'the hospital'}${r.data.records?` · ${r.data.records} eye record(s) updated`:''}`); render();
+    }
     else if(a==='catcollect'){
       if(catSt.dirty) return toast('Save or discard the changes in the shared list first.', true);
       if(setupSt.dirty) return toast('Save or discard the changes of this hospital first.', true);
-      if(!confirm('Move every hospital’s own medications into the shared list?\nThe same drug at several hospitals becomes one entry, each hospital keeps it ticked, and saved records are pointed to the shared entry.')) return;
+      if(!confirm('Add every hospital’s own medications to the shared list?\nThe same drug at several hospitals becomes one entry, each hospital keeps it ticked, and saved records are pointed to the shared entry.')) return;
       b.disabled = true;
       const r = await S.sb.rpc('admin_med_collect'); if(r.error){ b.disabled = false; throw r.error; }
       await Promise.all([loadAll(), loadAppSettings()]); catLoad(); setupLoad(setupSt.siteId);
