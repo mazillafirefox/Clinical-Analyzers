@@ -509,7 +509,7 @@ function errText(e){
 /* ---------- state ---------- */
 const S = {
   cfg:null, sb:null, user:null, profile:null,
-  sites:[], patients:[], eyes:[], visits:[], atts:[],
+  sites:[], patients:[], eyes:[], visits:[], atts:[], hn:new Map(), hnDup:[],
   siteFilter:'all', loaded:false,
   sel:new Set(),               // attachment ids picked for comparison
   thumbs:new Map()             // storage_path -> signed thumb url
@@ -585,7 +585,17 @@ async function loadAll(){
   ]);
   eyes.forEach(normEye);
   Object.assign(S, {sites, patients, eyes, visits, atts, loaded:true, dataVer:(S.dataVer||0)+1});
+  await loadHns();
 }
+/* HN column: the hospital gets the HN itself, the administrator only whether one is recorded (true) */
+async function loadHns(){
+  S.hn = new Map(); S.hnDup = [];
+  if(!S.profile) return;
+  const [h, d] = await Promise.all([S.sb.rpc('list_patient_hns'), S.sb.rpc('hn_duplicates')]);
+  if(!h.error) for(const r of h.data) S.hn.set(r.patient_id, r.hn===null ? true : r.hn);
+  if(!d.error) S.hnDup = d.data || [];
+}
+const hnNorm = s => String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 async function reloadPatient(pid){
   const p = await S.sb.from('patients').select('*').eq('id', pid).maybeSingle();
   if(p.error) throw p.error;
@@ -618,7 +628,7 @@ async function afterSignIn(user){
 async function signOut(){
   try{ await S.sb.auth.signOut(); }catch(_){}
   anaReset(); S.recovery = false;
-  Object.assign(S, {user:null, profile:null, sites:[], patients:[], eyes:[], visits:[], atts:[], loaded:false});
+  Object.assign(S, {user:null, profile:null, sites:[], patients:[], eyes:[], visits:[], atts:[], loaded:false, hn:new Map(), hnDup:[]});
   S.sel.clear(); S.thumbs.clear();
   location.hash = '#/'; render();
 }
@@ -771,7 +781,8 @@ function visiblePatients(){
   let ps = S.patients.slice();
   if(isAdmin() && S.siteFilter!=='all') ps = ps.filter(p=>p.site_id===S.siteFilter);
   const q = listQuery.trim().toUpperCase();
-  if(q) ps = ps.filter(p=>p.patient_code.toUpperCase().includes(q) ||
+  const qn = hnNorm(q);
+  if(q) ps = ps.filter(p=>p.patient_code.toUpperCase().includes(q) || (qn && typeof S.hn.get(p.id)==='string' && hnNorm(S.hn.get(p.id)).includes(qn)) ||
     eyesOf(p.id).some(e=>String(e.data.surgeon_id||'').toUpperCase().includes(q) || String(e.data.procedure||'').toUpperCase().includes(q)));
   return ps.sort((a,b)=>a.patient_code.localeCompare(b.patient_code, undefined, {numeric:true}));
 }
@@ -792,16 +803,20 @@ function viewPatients(){
     <span class="sp"></span>
     <div class="toolbar">
       ${isAdmin()?`<select id="siteFilter"><option value="all">All hospitals</option>${S.sites.map(s=>`<option value="${s.id}" ${S.siteFilter===s.id?'selected':''}>${esc(s.code)} · ${esc(s.name)}</option>`).join('')}</select>`:''}
-      <input type="search" id="q" placeholder="Search code, surgeon, procedure" value="${esc(listQuery)}" style="width:240px">
+      <input type="search" id="q" placeholder="Search code${isHospitalAcct()?', HN':''}, surgeon, procedure" value="${esc(listQuery)}" style="width:260px">
       ${isHospitalAcct()?`<button class="btn" data-act="hnsearch">Find by HN</button>`:''}
       <button class="btn" data-act="exportan" title="One Excel file in the Outcomes Analyzer layout">Export to Excel</button>
       ${isEditor()?`<button class="btn pri" data-act="newpatient">+ New patient</button>`:''}
     </div></div>
+    ${S.hnDup.length?`<div class="banner bad" role="alert">⚠ <b>The same HN is recorded for more than one patient</b>${isAdmin()?' (the HN itself is not shown to admin accounts)':''}:
+      ${S.hnDup.map(g=>`${isAdmin()?esc(g.site_code)+': ':''}${g.patient_codes.map(c=>{ const p=S.patients.find(x=>x.patient_code===c); return p?`<a href="#/patient/${p.id}" class="mono">${esc(c)}</a>`:esc(c); }).join(' = ')}`).join(' · ')}.
+      ${isEditor()?'Open each one and correct the HN (Edit patient), or delete the duplicate patient.':'An editor of the hospital needs to correct it.'}</div>`:''}
     ${nOd?`<div class="banner bad odsum" role="alert"><span>⚠ <b>${nOd} patient${nOd>1?'s have':' has'} a follow-up visit past due</b> with nothing recorded.</span>
       <label class="chk"><input type="checkbox" id="qOd" ${listOverdue?'checked':''}> Show only these</label> <a href="#/followup">Open follow-up tracker</a></div>`
       : listOverdue ? (listOverdue=false, '') : ''}
-    ${ps.length?`<div class="tw"><table><thead><tr><th>Patient</th>${isAdmin()?'<th>Hospital</th>':''}<th>Sex</th><th>Birth year</th><th>OD</th><th>OS</th><th>Last visit</th><th>Files</th><th>Consent</th></tr></thead><tbody>
+    ${ps.length?`<div class="tw"><table><thead><tr><th>Patient</th><th title="${isAdmin()?'Admin accounts see only whether an HN is recorded':'Hospital number'}">HN</th>${isAdmin()?'<th>Hospital</th>':''}<th>Sex</th><th>Birth year</th><th>OD</th><th>OS</th><th>Last visit</th><th>Files</th><th>Consent</th></tr></thead><tbody>
     ${ps.map(p=>`<tr class="click${odOf(p)?' od':''}" data-go="#/patient/${p.id}"><td class="mono"><b>${esc(p.patient_code)}</b>${odOf(p)?' <span class="odi" title="Follow-up overdue">⚠</span>':''}</td>
+      <td class="nowrap">${hnCell(p)}</td>
       ${isAdmin()?`<td>${esc((siteById(p.site_id)||{}).code||'')}</td>`:''}
       <td>${esc(p.sex||'–')}</td><td class="num">${p.birth_year||'–'}</td>
       <td>${eyeCell(eyeOf(p.id,'OD'))}</td><td>${eyeCell(eyeOf(p.id,'OS'))}</td><td>${lastVisit(p)}</td>
@@ -809,6 +824,11 @@ function viewPatients(){
     </tbody></table></div>`:`<div class="card empty">${S.patients.length?'No patient matches the search.':'No patients yet.'+(isEditor()?' Use “New patient” to register the first one.':'')}</div>`}`;
 }
 
+function hnCell(p){
+  const h = S.hn.get(p.id), dup = S.hnDup.some(g=>g.patient_codes.includes(p.patient_code)) ? ' <span class="b bad" title="Another patient of this hospital has the same HN">duplicate</span>' : '';
+  if(h===undefined) return '<span class="muted">–</span>';
+  return (h===true ? '<span class="b ok" title="An HN is recorded; only the hospital can see it">Recorded</span>' : `<span class="mono">${esc(h)}</span>`) + dup;
+}
 /* ---------- patient form (new / edit) ---------- */
 function patientForm(p){
   const editing = !!p;
@@ -828,12 +848,22 @@ function patientForm(p){
       <div class="f"><label>Consent</label><select id="pConsent">${['pending','given','withdrawn'].map(x=>`<option value="${x}" ${(p?p.consent_status:'pending')===x?'selected':''}>${x[0].toUpperCase()+x.slice(1)}</option>`).join('')}</select></div>
       <div class="f"><label>Consent date</label><input type="date" id="pConsentDate" value="${esc(p&&p.consent_date||'')}"></div>
       ${canHN?`<div class="f wide"><label>Hospital number (HN)</label><input type="text" id="pHN" placeholder="${editing?'Leave blank to keep the current HN':'Optional'}" autocomplete="off">
+        <div id="pHNchk" aria-live="polite"></div>
         <span class="hint">Stored encrypted. Only accounts of this hospital can see it — not Ziemer admins.</span></div>`
         :`<div class="f wide"><span class="hint">${isAdmin()?'Admin accounts cannot enter or see HN. The hospital adds it.':'Viewers cannot change the HN.'}</span></div>`}
     </div>
     <div id="pErr"></div>
     <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn pri" id="pSave">${editing?'Save':'Create patient'}</button></div>`);
   const sel = $('#pSite', m);
+  /* HN typed: say at once if another patient of this hospital already has it */
+  const hnI = $('#pHN', m); let hnT = null;
+  hnI && hnI.addEventListener('input', ()=>{ clearTimeout(hnT); const v = hnI.value.trim(), box = $('#pHNchk', m); box.innerHTML = '';
+    if(!v) return; hnT = setTimeout(async ()=>{
+      const c = await S.sb.rpc('check_hn', {p_hn:v, p_patient:p?p.id:null}); if(hnI.value.trim()!==v || c.error) return;
+      const o = c.data && S.patients.find(x=>x.patient_code===c.data);
+      box.innerHTML = c.data ? `<div class="banner bad" style="margin:6px 0 0">This HN is already recorded for <b class="mono">${esc(c.data)}</b>${o?` · <a href="#/patient/${o.id}" data-close>open ${esc(c.data)}</a>`:''}.</div>`
+                             : `<span class="hint" style="color:#1E7B45">✓ No other patient of this hospital has this HN.</span>`;
+    }, 350); });
   /* a consent date means consent was given: "Pending" turns into "Given" by itself */
   $('#pConsentDate', m).addEventListener('change', ()=>{ const c = $('#pConsent', m); if($('#pConsentDate', m).value && c.value==='pending') c.value = 'given'; });
   sel && sel.addEventListener('change', ()=>{ const s=siteById(sel.value); $('#pPrefix',m).textContent=s.code+'-'; $('#pNum',m).value=nextPatientNo(sel.value); });
@@ -851,6 +881,8 @@ function patientForm(p){
       if(row.consent_date && row.consent_status==='pending') row.consent_status = 'given';
       const hnIn = canHN ? $('#pHN',m).value.trim() : '';                /* checked before anything is saved */
       if(hnIn && !/^[A-Za-z0-9][A-Za-z0-9\/-]{0,19}$/.test(hnIn)) throw new Error('HN: letters, digits, - and / only (max 20), no spaces.');
+      if(hnIn){ const c = await S.sb.rpc('check_hn', {p_hn:hnIn, p_patient:p?p.id:null});      /* duplicate: stop before the patient is created */
+        if(!c.error && c.data) throw new Error(`HN ${hnIn.toUpperCase()} is already recorded for patient ${c.data} at this hospital. Open that patient instead, or check the number.`); }
       let id = p && p.id;
       if(!editing){
         if(!/^\d{1,6}$/.test($('#pNum',m).value.trim())) throw new Error('Patient number: digits only (no letters, spaces or symbols).');
@@ -870,7 +902,7 @@ function patientForm(p){
           throw new Error(errText(r.error) + (editing?'':' The patient was created without an HN; add it from Edit.'));
         }
       }
-      await reloadPatient(id);
+      await Promise.all([reloadPatient(id), loadHns()]);
       closeModal(); toast(editing?'Patient updated':'Patient created');
       location.hash = '#/patient/'+id; render();
     }catch(e){ $('#pErr',m).innerHTML=`<div class="banner bad" style="margin-top:12px">${esc(errText(e))}</div>`; btn.disabled=false; }
@@ -900,7 +932,7 @@ function viewPatient(pid){
       <dl class="kv"><dt>Hospital</dt><dd>${esc(site?site.code+' · '+site.name:'')}</dd>
         <dt>Sex / born</dt><dd>${esc(p.sex||'–')} · ${p.birth_year||'–'}</dd>
         <dt>Consent</dt><dd>${cons}${p.consent_date?' · '+dmy(p.consent_date):''}</dd>
-        <dt>HN</dt><dd id="hnCell">${isHospitalAcct()?`<span class="mono">••••••</span> <button class="linkbtn" data-act="showhn" data-id="${p.id}">Show</button>`:'<span class="muted">Hidden from admin accounts</span>'}</dd></dl></div></div>
+        <dt>HN</dt><dd id="hnCell">${isHospitalAcct() ? hnCell(p) : S.hn.get(p.id)===undefined ? '<span class="muted">Not recorded</span>' : hnCell(p)+' <span class="muted small">(the HN is hidden from admin accounts)</span>'}</dd></dl></div></div>
     <span class="sp"></span>
     <div class="toolbar">${isEditor()?`<button class="btn" data-act="editpatient" data-id="${p.id}">Edit patient</button>
       <button class="btn dang" data-act="delpatient" data-id="${p.id}">Delete</button>`:''}</div></div>
@@ -4003,7 +4035,7 @@ document.addEventListener('click', async ev => {
         if(attsOf(id).length) return toast('This patient still has files. An admin must remove them first.', true);
         if(!confirm(`Delete patient ${p.patient_code}? Their HN is deleted too.`)) return;
         const r = await S.sb.from('patients').delete().eq('id', id); if(r.error) return toast(errText(r.error),true);
-        S.patients = S.patients.filter(x=>x.id!==id); toast('Patient deleted'); location.hash='#/patients'; break; }
+        S.patients = S.patients.filter(x=>x.id!==id); await loadHns(); toast('Patient deleted'); location.hash='#/patients'; break; }
       case 'hnsearch': hnSearch(); break;
       case 'exportan': ev.preventDefault(); openExport(); break;
       case 'showhn': {
