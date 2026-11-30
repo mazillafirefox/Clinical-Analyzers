@@ -338,6 +338,20 @@ tr.dna td{color:var(--muted);background:#F7F7F8}
 .medtn{display:block;line-height:1.35}
 .medgn{display:block;font-size:12px;line-height:1.3;color:#6B6B6B;overflow-wrap:anywhere}
 h3.sub{font-size:14px;margin:12px 0 0}
+
+/* shared drug list (admin) */
+.cattools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 8px}
+.cattools input[type=search]{width:260px;max-width:100%}
+.cattools select{width:auto;max-width:280px}
+.catsel{min-height:34px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:4px 10px;border-radius:6px;margin:0 0 8px;background:#F7F7F7}
+.catsel.on{background:#FFF4E5}
+.cattw{max-height:560px;overflow:auto}
+table.cat th{position:sticky;top:0;z-index:1}
+table.cat td,table.cat th{padding:6px 8px;font-size:13px;vertical-align:top}
+table.cat .ck{width:28px;text-align:center}
+tr.catrow{cursor:pointer}
+tr.catrow:hover td{background:#FAF5F5}
+tr.catrow.off td{color:#8A8A8A}
 </style>
 </head>
 <body>
@@ -513,7 +527,7 @@ function errText(e){
     return 'This eye still has files attached. An admin must permanently remove its files first.';
   if(/eyes_patient_id_fkey/.test(m)) return 'This patient still has eyes recorded. Delete the eyes first.';
   if(/row-level security/i.test(m)) return 'Your account is not allowed to make this change.';
-  if(/Failed to fetch|NetworkError|Load failed/i.test(m)) return 'Cannot reach the database. Check that Docker Desktop and the Registry are running.';
+  if(/Failed to fetch|NetworkError|Load failed/i.test(m)) return 'Cannot reach the database. Check the internet connection and try again.';
   return m;
 }
 
@@ -1080,7 +1094,7 @@ function viewSetup(siteParam){
           <div class="tw"><table><thead><tr><th></th><th>Name in records</th><th>Eyes</th><th>Replace in records with</th><th></th></tr></thead><tbody>
           ${usedS.map(n=>row('Surgeon','surgeon_id',n,sNames.map(x=>[x,x]))).join('')}${usedD.map(v=>row('Device','device_serial',v,dVals)).join('')}</tbody></table></div>
           <div class="actions left"><button class="btn sm" data-act="setupimport">Add them to the list</button></div></div>`; })():''}
-      <p class="hint small">Generic name with strength, e.g. prednisolone acetate 1%; trade name can stay empty for a generic product. Medication groups: artificial tear, antibiotic, corticosteroid, NSAID, antibiotic + corticosteroid, antiglaucoma, antiallergic, mydriatic / cycloplegic, local anesthetic, other. No device ticked = the surgeon can choose any device of the hospital. When a surgeon has exactly one device, the eye form fills it in.
+      <p class="hint small">Generic name with strength, e.g. prednisolone acetate 1%; trade name can stay empty for a generic product. Medication groups follow the shared drug list (artificial tear, antibiotic, corticosteroid, NSAID, … other). No device ticked = the surgeon can choose any device of the hospital. When a surgeon has exactly one device, the eye form fills it in.
         Renaming a surgeon, device or medication here and saving also renames it in every saved record of this hospital (and so in the Outcomes Analyzer).</p>
       <div class="actions"><button class="btn" data-act="setupreset">Discard changes</button><button class="btn pri" data-act="setupsave">Save</button></div>
     </div>${catalogCardHtml()}`;
@@ -1916,7 +1930,7 @@ async function saveVisit(eid){
 
 
 /* ---------- medications: hospital list (Setup) + per-eye plan (eye form) ---------- */
-const MED_GROUPS = [['tear','Artificial tear'],['antibiotic','Antibiotic'],['steroid','Corticosteroid'],['nsaid','NSAID'],['abx_steroid','Antibiotic + Corticosteroid'],['glaucoma','Antiglaucoma'],['allergy','Antiallergic'],['mydriatic','Mydriatic / Cycloplegic'],['anesthetic','Local anesthetic'],['other','Other']];
+const MED_GROUPS = [['tear','Artificial tear'],['antibiotic','Antibiotic'],['steroid','Corticosteroid'],['nsaid','NSAID'],['abx_steroid','Antibiotic + Corticosteroid'],['glaucoma','Antiglaucoma'],['glaucoma_combo','Antiglaucoma combination'],['allergy','Antiallergic'],['mydriatic','Mydriatic / Cycloplegic'],['anesthetic','Local anesthetic'],['dryeye','Dry eye therapeutics'],['antiviral','Antiviral'],['antifungal','Antifungal'],['antimetabolite','Antimetabolite'],['antiseptic','Antiseptic'],['irrigation','Irrigation solution'],['debridement','Epithelial debridement agent'],['biologic','Biological therapy'],['other','Other']];
 const MED_GRP = Object.fromEntries(MED_GROUPS);
 const MED_STAGES = [['pre','Pre-op','Before surgery'],['intra','Intra-op','In the operating room'],['post','Post-op','After surgery']];
 const DUR_UNITS = [['day','days'],['week','weeks'],['month','months']];
@@ -3987,12 +4001,6 @@ document.addEventListener('click', async ev => {
    Shared medication list: kept once by the administrator, each hospital
    ticks the drugs it uses (plus, if needed, drugs of its own).
    ===================================================================== */
-let catSt = {items:null, dirty:false};
-function catLoad(){ catSt = {items: medCatalog().map(x=>({...x, ...medSplit(x), active:x.active!==false})), dirty:false}; }
-function catRead(){
-  for(const m of catSt.items||[]){ const gn=$(`[data-cgn="${m.id}"]`), tn=$(`[data-ctn="${m.id}"]`), g=$(`[data-cg="${m.id}"]`), a=$(`[data-ca="${m.id}"]`);
-    if(gn) m.generic=gn.value.trim(); if(tn) m.trade=tn.value.trim(); if(g) m.grp=g.value; if(a) m.active=a.checked; m.name = medName(m); }
-}
 /* the shared entry a hospital's own drug would merge into (same rule as the database) */
 function catMatch(m){
   const lo = v => String(v||'').trim().toLowerCase(), s = medSplit(m);
@@ -4016,6 +4024,7 @@ function medsSetupHtml(siteId, used){
   return `<h2 style="margin-top:22px">Medications</h2>
     <h3 class="sub">From the shared list</h3>
     <p class="muted small" style="margin:2px 0 8px">Tick the drugs this hospital uses; only ticked drugs are offered in the eye form. The shared list is the same for every hospital${isAdmin()?' — edit it in the card below.':' and kept by the administrator.'}</p>
+    ${cat.length>12 ? `<input type="search" id="muQ" placeholder="Find a drug…" style="max-width:280px;margin:0 0 8px">` : ''}
     ${cat.length ? `<div class="medgrid">${groups}</div>` : `<div class="muted">The shared list is still empty${isAdmin()?' — create it in the card below, or move the hospitals’ own lists into it.':'.'}</div>`}
     <h3 class="sub" style="margin-top:18px">Not in the shared list yet</h3>
     <p class="muted small" style="margin:2px 0 8px">Choose from the shared list first. When a drug is missing, add it here: it can be used right away, and the administrator sees it and can move it into the shared list (it then stays ticked for this hospital).</p>
@@ -4031,28 +4040,91 @@ function medsSetupHtml(siteId, used){
       ${own.length||cat.length?'':'<button class="btn sm" data-act="setupmedex">Start from an example list</button>'}</div>`;
 }
 
-/* administrator: the shared list itself */
+/* ---------- administrator: the shared drug list (drug master) ---------- */
+/* fields of a drug, in the column order of the drug-master Excel file */
+const CAT_FIELDS = [
+  ['code','ID'], ['trade','Trade Name'], ['ingredients','Generic Name / Active Ingredients'], ['strength','Strength (label)'],
+  ['strength_mgml','Strength (mg/mL)'], ['grp','Group'], ['pharm_class','Pharmacological Class'], ['form','Dosage Form'],
+  ['atc','ATC Code'], ['preservative','Preservative'], ['preservative_strength','Preservative Strength'],
+  ['preservative_free','Preservative Free'], ['combination','Combination Drug']];
+const YNU = ['Yes','No','Unknown'];
+let catUI = {q:'', grp:'', sel:new Set(), imp:null};
+/* a drug as edited: ingredients and strength separate; "generic" (ingredients + strength) is what records and pickers show */
+function catItem(x){
+  const s = medSplit(x);
+  const it = {...x, trade: s.trade, ingredients: x.ingredients!==undefined ? x.ingredients : s.generic, strength: x.strength!==undefined ? x.strength : '', active: x.active!==false};
+  return catNorm(it);
+}
+function catNorm(it){
+  const t = v => v===null||v===undefined ? '' : String(v).trim();
+  for(const [k] of CAT_FIELDS) if(k!=='strength_mgml') it[k] = t(it[k]);
+  it.strength_mgml = it.strength_mgml===null||it.strength_mgml===undefined ? '' : it.strength_mgml;
+  it.generic = [it.ingredients, it.strength].filter(Boolean).join(' ');
+  it.name = medName({generic:it.generic, trade:it.trade});
+  return it;
+}
+const catAll = () => medCatalog().map(catItem);
+const grpLabel = g => MED_GRP[g] || g || '';
+function grpKey(v){
+  const lo = String(v||'').trim().toLowerCase(); if(!lo) return '';
+  const alias = {steroid:'steroid', 'corticosteroids':'steroid', 'anaesthetic':'anesthetic', 'anesthetic':'anesthetic', 'local anaesthetic':'anesthetic', 'antiallergy':'allergy', 'mydriatic':'mydriatic', 'cycloplegic':'mydriatic'};
+  const hit = MED_GROUPS.find(([k,l])=>k===lo || l.toLowerCase()===lo);
+  return hit ? hit[0] : (alias[lo] || null);
+}
+function nextCode(items){ const n = Math.max(0, ...items.map(x=>parseInt(x.code,10)).filter(Number.isFinite)); return String(n+1).padStart(3,'0'); }
+async function saveCatalog(items, okMsg){
+  const list = items.map(x=>catNorm({...x}));
+  for(const x of list) if(!x.code) x.code = nextCode(list);
+  const bad = list.find(x=>!x.ingredients) ; if(bad) throw new Error('Every drug needs its generic name / active ingredients.');
+  const nog = list.find(x=>!MED_GRP[x.grp]); if(nog) throw new Error(`${nog.name}: choose a group.`);
+  const dup = list.map(x=>x.name.toLowerCase()).find((n,i,a)=>a.indexOf(n)!==i); if(dup) throw new Error(`The same drug is listed twice (${dup}).`);
+  const dupc = list.map(x=>x.code).find((n,i,a)=>a.indexOf(n)!==i); if(dupc) throw new Error(`Two drugs have the same ID (${dupc}).`);
+  const r = await S.sb.rpc('set_med_catalog', {p_items: list});
+  if(r.error) throw r.error;
+  S.appSettings = {...(S.appSettings||{}), med_catalog: r.data.catalog};
+  if(r.data.renamed) await loadAll();
+  toast(`${okMsg}${r.data.renamed?` · new names written into ${r.data.renamed} eye(s)`:''}`);
+  return r.data;
+}
+function catVisible(C){
+  const q = catUI.q.toLowerCase();
+  return C.filter(x=>(!catUI.grp || x.grp===catUI.grp) && (!q || [x.code,x.trade,x.ingredients,x.strength,x.pharm_class,x.atc,grpLabel(x.grp)].join(' ').toLowerCase().includes(q)));
+}
 function catalogCardHtml(){
   if(!isAdmin()) return '';
-  if(!catSt.items || !catSt.dirty) catLoad();
-  const C = catSt.items, eyes = S.eyes;
+  const C = catAll(), V = catVisible(C), eyes = S.eyes;
   const hosp = id => S.sites.filter(s=>((s.settings||{}).med_use||[]).includes(id)).length;
   const ownTotal = S.sites.reduce((n,s)=>n + (((s.settings||{}).medications)||[]).length, 0);
+  for(const id of [...catUI.sel]) if(!C.some(x=>x.id===id)) catUI.sel.delete(id);
+  const nSel = catUI.sel.size, allVis = V.length && V.every(x=>catUI.sel.has(x.id));
+  const order = new Map(MED_GROUPS.map(([g],i)=>[g,i]));
+  const rows = [...V].sort((a,b)=>(order.get(a.grp)??99)-(order.get(b.grp)??99) || String(a.code).localeCompare(String(b.code), undefined, {numeric:true}));
   return `<div class="card" id="catForm" style="margin-top:16px"><h2>Shared medication list · all hospitals</h2>
-    <p class="muted small" style="margin:2px 0 10px">Kept here once; each hospital ticks the drugs it uses. Renaming a drug and saving renames it in every hospital’s saved records.
-      A drug in use cannot be removed — untick “Active” and it is no longer offered for new records.</p>
-    ${catSt.dirty?'<div class="banner warn">Unsaved changes in the shared list.</div>':''}
-    <div class="tw"><table class="st"><thead><tr><th>Generic name <b>*</b></th><th>Trade name</th><th style="width:170px">Group <b>*</b></th><th>Active</th><th>Hospitals</th><th>Eyes</th><th></th></tr></thead><tbody>
-    ${MED_GROUPS.flatMap(([g])=>C.filter(m=>m.grp===g)).concat(C.filter(m=>!MED_GRP[m.grp])).map(m=>{ const n = medEyes(m.id, eyes); return `<tr>
-      <td><input type="text" data-cgn="${m.id}" value="${esc(m.generic||'')}" placeholder="e.g. sodium hyaluronate 0.18%"></td>
-      <td><input type="text" data-ctn="${m.id}" value="${esc(m.trade||'')}" placeholder="e.g. Vislube"></td>
-      <td><select data-cg="${m.id}">${MED_GROUPS.map(([g,l])=>`<option value="${g}" ${m.grp===g?'selected':''}>${l}</option>`).join('')}</select></td>
-      <td><input type="checkbox" data-ca="${m.id}" ${m.active?'checked':''}></td>
-      <td class="num">${hosp(m.id)}</td><td class="num">${n}</td>
-      <td>${n?'<span class="muted small">in use</span>':`<button class="linkbtn dang" data-act="catdel" data-id="${m.id}">Remove</button>`}</td></tr>`; }).join('') || '<tr><td colspan="7" class="muted">No medication yet.</td></tr>'}
+    <p class="muted small" style="margin:2px 0 10px">Kept here once; each hospital ticks the drugs it uses. Click a drug to see or edit all its details; renaming it renames it in every hospital’s saved records.
+      A drug in use cannot be deleted — set it inactive and it is no longer offered for new records.</p>
+    <div class="cattools">
+      <input type="search" id="catQ" placeholder="Search ID, name, ingredient, ATC…" value="${esc(catUI.q)}">
+      <select id="catG"><option value="">All groups (${C.length})</option>${MED_GROUPS.filter(([g])=>C.some(x=>x.grp===g)).map(([g,l])=>`<option value="${g}" ${catUI.grp===g?'selected':''}>${l} (${C.filter(x=>x.grp===g).length})</option>`).join('')}</select>
+      <span class="sp"></span>
+      <button class="btn sm pri" data-act="catnew">+ Add drug</button>
+      <label class="btn sm" for="catFile" style="margin:0">Import Excel…</label><input type="file" id="catFile" accept=".xlsx,.xls" hidden>
+      <button class="btn sm" data-act="catexport" data-scope="all" ${C.length?'':'disabled'}>Export all</button>
+    </div>
+    <div class="catsel ${nSel?'on':''}">${nSel?`<b>${nSel} selected</b>
+      <button class="btn sm" data-act="catexport" data-scope="sel">Export selected</button>
+      <button class="btn sm" data-act="catactive" data-on="1">Set active</button>
+      <button class="btn sm" data-act="catactive" data-on="0">Set inactive</button>
+      <button class="btn sm danger" data-act="catdelsel">Delete selected</button>
+      <button class="linkbtn" data-act="catclear">Clear selection</button>`:'<span class="muted small">Tick drugs to export, delete or set them (in)active together.</span>'}</div>
+    <div class="tw cattw"><table class="st cat"><thead><tr>
+      <th class="ck"><input type="checkbox" id="catAll" ${allVis?'checked':''} ${V.length?'':'disabled'} title="Select all shown"></th>
+      <th>ID</th><th>Trade name</th><th>Generic name / active ingredients</th><th>Strength</th><th>Group</th><th>Dosage form</th><th>Pres. free</th><th>Active</th><th class="num">Hosp.</th><th class="num">Eyes</th></tr></thead><tbody>
+    ${rows.map(x=>{ const n = medEyes(x.id, eyes); return `<tr class="catrow${x.active?'':' off'}" data-catid="${esc(x.id)}">
+      <td class="ck"><input type="checkbox" data-catsel="${esc(x.id)}" ${catUI.sel.has(x.id)?'checked':''}></td>
+      <td class="mono">${esc(x.code)}</td><td><b>${esc(x.trade)||'<span class="muted">–</span>'}</b></td><td>${esc(x.ingredients)}</td><td class="nowrap">${esc(x.strength)}</td>
+      <td>${esc(grpLabel(x.grp))}</td><td>${esc(x.form)}</td><td>${esc(x.preservative_free)}</td><td>${x.active?'✓':'<span class="muted">inactive</span>'}</td>
+      <td class="num">${hosp(x.id)}</td><td class="num">${n}</td></tr>`; }).join('') || `<tr><td colspan="11" class="muted">${C.length?'No drug matches the search.':'No drug yet. Add one, or import the drug-master Excel file.'}</td></tr>`}
     </tbody></table></div>
-    <div class="actions left">${MED_GROUPS.map(([g,l])=>`<button class="btn sm" data-act="catadd" data-grp="${g}">+ ${l}</button>`).join('')}
-      ${C.length?'':'<button class="btn sm" data-act="catex">Start from an example list</button>'}</div>
     ${ownTotal?(()=>{
       const rows = S.sites.flatMap(s=>(((s.settings||{}).medications)||[]).map(m=>({s, m:{...m, ...medSplit(m)}})));
       return `<div style="margin-top:18px;padding:12px 14px;border:1px solid #F2C46D;border-radius:8px;background:#FFFBF1">
@@ -4066,48 +4138,158 @@ function catalogCardHtml(){
             ${same?`<div class="small muted">same as ${esc(medName(same))}</div>`:''}</td></tr>`; }).join('')}
         </tbody></table></div>
         ${ownTotal>1?`<div class="actions left"><button class="btn sm" data-act="catcollect">Add all ${ownTotal} to the shared list</button></div>`:''}</div>`; })():''}
-    <div class="actions"><button class="btn" data-act="catreset">Discard changes</button><button class="btn pri" data-act="catsave">Save shared list</button></div></div>`;
+  </div>`;
 }
 
-document.addEventListener('input', ev => { if(ev.target.closest && ev.target.closest('#catForm') && catSt.items && !catSt.dirty){ catSt.dirty = true; } }, true);
+/* ---------- one drug: see / edit all fields ---------- */
+function catEdit(id){
+  const C = catAll(), x = id ? C.find(d=>d.id===id) : catNorm({id:'c'+Math.random().toString(36).slice(2,10), code:nextCode(C), grp:catUI.grp||'', active:true});
+  if(!x) return;
+  const used = id ? medEyes(id, S.eyes) : 0;
+  const f = (k, l, extra='') => `<div class="f"><label for="cf_${k}">${l}</label><input type="text" id="cf_${k}" value="${esc(x[k]??'')}" ${extra}></div>`;
+  const sel = (k, l, opts) => `<div class="f"><label for="cf_${k}">${l}</label><select id="cf_${k}"><option value=""></option>${opts.map(o=>`<option ${x[k]===o?'selected':''}>${o}</option>`).join('')}</select></div>`;
+  const m = openModal(id ? `${x.trade||x.ingredients}` : 'New drug', `<div class="form" style="grid-template-columns:1fr 1fr">
+    ${f('code','ID')}${f('trade','Trade name')}
+    <div class="f wide"><label for="cf_ingredients">Generic name / active ingredients <b>*</b></label><input type="text" id="cf_ingredients" value="${esc(x.ingredients)}" placeholder="e.g. Tobramycin + Dexamethasone"></div>
+    ${f('strength','Strength (label)','placeholder="e.g. 0.3% + 0.1%"')}${f('strength_mgml','Strength (mg/mL)','placeholder="e.g. 3 + 1"')}
+    <div class="f"><label for="cf_grp">Group <b>*</b></label><select id="cf_grp"><option value="">— choose —</option>${MED_GROUPS.map(([g,l])=>`<option value="${g}" ${x.grp===g?'selected':''}>${l}</option>`).join('')}</select></div>
+    ${f('pharm_class','Pharmacological class')}${f('form','Dosage form','placeholder="Solution, Suspension, Gel…" list="cfForms"')}${f('atc','ATC code','placeholder="e.g. S01CA01"')}
+    ${f('preservative','Preservative','placeholder="e.g. BAK, None"')}${f('preservative_strength','Preservative strength')}
+    ${sel('preservative_free','Preservative free',YNU)}${sel('combination','Combination drug',['Yes','No'])}
+    <div class="f wide"><label class="chk" style="text-transform:none;letter-spacing:0;font-size:14px;font-weight:400"><input type="checkbox" id="cf_active" ${x.active?'checked':''}> Active — offered for new records</label></div>
+    <datalist id="cfForms">${['Solution','Suspension','Emulsion','Gel','Ointment'].map(v=>`<option value="${v}">`).join('')}</datalist>
+    </div><div id="cfErr"></div>
+    ${id?`<p class="small muted">Used in ${used} eye(s) at ${S.sites.filter(s=>((s.settings||{}).med_use||[]).includes(id)).length} hospital(s).</p>`:''}
+    <div class="actions">${id && !used?'<button class="btn danger" id="cfDel">Delete</button><span class="sp"></span>':''}<button class="btn" data-close>Cancel</button><button class="btn pri" id="cfSave">${id?'Save':'Add drug'}</button></div>`, {xl:true});
+  $('#cf_ingredients', m).focus();
+  $('#cfSave', m).onclick = async () => {
+    const it = {...x}; for(const [k] of CAT_FIELDS) it[k] = $('#cf_'+k, m).value; it.active = $('#cf_active', m).checked;
+    const strip = v => String(v).trim(); const num = strip(it.strength_mgml); it.strength_mgml = num!=='' && !isNaN(Number(num)) ? Number(num) : num;
+    const bad = [it.trade, it.ingredients].filter(Boolean).find(v=>textErr({}, v));
+    if(bad) return $('#cfErr', m).innerHTML = `<div class="banner bad">“${esc(bad)}”: ${esc(textErr({}, bad))}.</div>`;
+    const list = id ? C.map(d=>d.id===id ? it : d) : C.concat([it]);
+    try{ $('#cfSave', m).disabled = true; await saveCatalog(list, id ? 'Drug saved' : 'Drug added'); closeModal(); render(); }
+    catch(e){ $('#cfSave', m).disabled = false; $('#cfErr', m).innerHTML = `<div class="banner bad">${esc(errText(e))}</div>`; }
+  };
+  const del = $('#cfDel', m);
+  del && (del.onclick = async () => { if(!confirm(`Delete ${x.name} from the shared list?`)) return;
+    try{ await saveCatalog(C.filter(d=>d.id!==id), 'Drug deleted'); catUI.sel.delete(id); closeModal(); render(); }catch(e){ $('#cfErr', m).innerHTML = `<div class="banner bad">${esc(errText(e))}</div>`; } });
+}
+
+/* ---------- Excel: export (same layout as the drug-master file) and import ---------- */
+async function catExport(items, tag){
+  const X = await xlsxLib();
+  const hosp = id => S.sites.filter(s=>((s.settings||{}).med_use||[]).includes(id)).map(s=>s.code).join(', ');
+  const head = CAT_FIELDS.map(f=>f[1]).concat(['Active','Hospitals','Eyes']);
+  const rows = items.map(x=>CAT_FIELDS.map(([k])=>k==='grp' ? grpLabel(x.grp) : (x[k]===''?null:x[k])).concat([x.active?'Yes':'No', hosp(x.id), medEyes(x.id, S.eyes)]));
+  const ws = X.utils.aoa_to_sheet([head, ...rows]);
+  ws['!cols'] = head.map((h,i)=>({wch: [6,22,38,16,12,26,26,12,12,14,12,10,10,8,14,6][i] || 12}));
+  ws['!autofilter'] = {ref: `A1:${X.utils.encode_col(head.length-1)}${rows.length+1}`};
+  const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, 'Drug Master');
+  X.writeFile(wb, `Drug_Master_${tag}_${todayISO()}.xlsx`);
+}
+const CAT_HEAD = h => { const s = String(h||'').toLowerCase().replace(/\(.*?\)/g,' ').replace(/\s+/g,' ').trim();
+  const strengthMg = /mg\s*\/\s*ml/i.test(String(h||''));
+  const map = {'id':'code','code':'code','trade name':'trade','generic name / active ingredients':'ingredients','generic name':'ingredients','active ingredients':'ingredients',
+    'strength':strengthMg?'strength_mgml':'strength','group':'grp','pharmacological class':'pharm_class','dosage form':'form','atc code':'atc','atc':'atc',
+    'preservative':'preservative','preservative strength':'preservative_strength','preservative free':'preservative_free','combination drug':'combination','active':'active'};
+  return map[s] || null; };
+async function catImportRead(file){
+  const X = await xlsxLib();
+  const wb = X.read(await file.arrayBuffer(), {type:'array'});
+  const ws = wb.Sheets['Drug Master'] || wb.Sheets[wb.SheetNames[0]];
+  const aoa = X.utils.sheet_to_json(ws, {header:1, raw:true, defval:null, blankrows:false});
+  const hi = aoa.slice(0,10).findIndex(r=>r && r.some(c=>CAT_HEAD(c)==='ingredients'));
+  if(hi<0) throw new Error('No header row found: the sheet needs a “Generic Name / Active Ingredients” column (the drug-master layout).');
+  const keys = aoa[hi].map(CAT_HEAD);
+  const C = catAll(), byCode = new Map(C.map(x=>[x.code,x])), byName = new Map(C.map(x=>[x.name.toLowerCase(),x]));
+  const plan = [], seen = new Set();
+  aoa.slice(hi+1).forEach((r, i) => {
+    const raw = {}; keys.forEach((k,j)=>{ if(k && r[j]!==null && r[j]!==undefined && String(r[j]).trim()!=='') raw[k] = r[j]; });
+    if(!Object.keys(raw).length) return;
+    const line = hi + i + 2;
+    if(typeof raw.code==='number') raw.code = String(raw.code).padStart(3,'0');
+    const g = raw.grp!==undefined ? grpKey(raw.grp) : '';
+    const it = catNorm({...raw, grp:g||'', active: raw.active===undefined ? undefined : !/^(no|false|0|inactive)$/i.test(String(raw.active).trim())});
+    if(!it.ingredients) return plan.push({line, act:'error', msg:'no generic name / active ingredients', it});
+    if(!g) return plan.push({line, act:'error', msg:`group “${raw.grp??''}” is not one of the groups`, it});
+    const k = it.name.toLowerCase();
+    if(seen.has(k)) return plan.push({line, act:'error', msg:'the same drug appears again in the file', it});
+    seen.add(k);
+    const old = (it.code && byCode.get(it.code)) || byName.get(k);
+    if(!old) return plan.push({line, act:'new', it:{...it, id:'c'+Math.random().toString(36).slice(2,10), active: it.active!==false}});
+    const merged = catNorm({...old, ...Object.fromEntries(Object.entries(it).filter(([kk,v])=>v!==''&&v!==undefined&&kk!=='id')), active: it.active===undefined ? old.active : it.active});
+    const changed = CAT_FIELDS.some(([kk])=>String(merged[kk]??'')!==String(old[kk]??'')) || merged.active!==old.active;
+    plan.push({line, act: changed ? 'update' : 'same', it:merged, old});
+  });
+  return plan;
+}
+function catImportPreview(name, plan){
+  const n = a => plan.filter(p=>p.act===a).length;
+  const errs = plan.filter(p=>p.act==='error'), ch = plan.filter(p=>p.act==='new'||p.act==='update');
+  const m = openModal(`Import ${name}`, `<div class="banner info"><b>${n('new')}</b> new · <b>${n('update')}</b> updated · ${n('same')} unchanged${errs.length?` · <b style="color:#B3122E">${errs.length} not imported</b>`:''}</div>
+    <p class="small muted">A drug already in the list is matched by its ID, or else by trade name + ingredients + strength; it keeps its place in saved records. Empty cells in the file never erase details already in the list. Drugs that are not in the file stay as they are.</p>
+    ${errs.length?`<div class="banner bad"><ul style="margin:0;padding-left:18px">${errs.slice(0,30).map(p=>`<li>Row ${p.line} (${esc(p.it.trade||p.it.ingredients||'–')}): ${esc(p.msg)}</li>`).join('')}${errs.length>30?'<li>…</li>':''}</ul></div>`:''}
+    ${ch.length?`<div class="tw" style="max-height:340px;overflow:auto"><table class="st"><thead><tr><th></th><th>ID</th><th>Trade name</th><th>Generic / ingredients</th><th>Strength</th><th>Group</th></tr></thead><tbody>
+      ${ch.map(p=>`<tr><td>${p.act==='new'?'<span class="b ok">new</span>':'<span class="b">update</span>'}</td><td class="mono">${esc(p.it.code)}</td><td>${esc(p.it.trade)}</td><td>${esc(p.it.ingredients)}</td><td>${esc(p.it.strength)}</td><td>${esc(grpLabel(p.it.grp))}</td></tr>`).join('')}</tbody></table></div>`:''}
+    <div id="ciErr"></div>
+    <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn pri" id="ciGo" ${ch.length?'':'disabled'}>Import ${ch.length} drug(s)</button></div>`, {xl:true});
+  $('#ciGo', m).onclick = async () => {
+    const C = catAll(), upd = new Map(plan.filter(p=>p.act==='update').map(p=>[p.old.id, p.it]));
+    const list = C.map(x=>upd.get(x.id) || x).concat(plan.filter(p=>p.act==='new').map(p=>p.it));
+    try{ $('#ciGo', m).disabled = true; await saveCatalog(list, `Imported: ${n('new')} new, ${n('update')} updated`); closeModal(); render(); }
+    catch(e){ $('#ciGo', m).disabled = false; $('#ciErr', m).innerHTML = `<div class="banner bad">${esc(errText(e))}</div>`; }
+  };
+}
+
+document.addEventListener('input', ev => {
+  const t = ev.target;
+  if(t.id==='catQ'){ catUI.q = t.value; const p = t.selectionStart; render().then(()=>{ const q = $('#catQ'); if(q){ q.focus(); q.setSelectionRange(p, p); } }); }
+  if(t.id==='muQ'){ const q = t.value.trim().toLowerCase();
+    for(const l of $$('.medpick')) l.hidden = !!q && !l.textContent.toLowerCase().includes(q);
+    for(const c of $$('.medcol')) c.hidden = ![...c.querySelectorAll('.medpick')].some(l=>!l.hidden); }
+});
+document.addEventListener('change', async ev => {
+  const t = ev.target;
+  if(t.id==='catG'){ catUI.grp = t.value; render(); }
+  else if(t.dataset && t.dataset.catsel){ t.checked ? catUI.sel.add(t.dataset.catsel) : catUI.sel.delete(t.dataset.catsel); render(); }
+  else if(t.id==='catAll'){ for(const x of catVisible(catAll())) t.checked ? catUI.sel.add(x.id) : catUI.sel.delete(x.id); render(); }
+  else if(t.id==='catFile' && t.files[0]){ const f = t.files[0]; t.value = '';
+    try{ catImportPreview(f.name, await catImportRead(f)); }catch(e){ toast(errText(e), true); } }
+});
 document.addEventListener('click', async ev => {
+  const row = ev.target.closest && ev.target.closest('tr.catrow');
+  if(row && !ev.target.closest('input,button,a,label')){ catEdit(row.dataset.catid); return; }
   const b = ev.target.closest && ev.target.closest('[data-act]'); if(!b) return;
   const a = b.dataset.act; if(!/^cat/.test(a)) return;
   try{
-    if(a==='catadd'){ catRead(); const id = 'c' + Math.random().toString(36).slice(2, 10);
-      catSt.items.push({id, name:'', generic:'', trade:'', grp:b.dataset.grp||'other', active:true}); catSt.dirty = true;
-      await render(); const i = $(`[data-cgn="${id}"]`); i && i.focus(); }
-    else if(a==='catex'){ catRead(); for(const [generic,trade,grp] of MED_EXAMPLES) catSt.items.push({id:'c'+Math.random().toString(36).slice(2,10), generic, trade, name:medName({generic,trade}), grp, active:true});
-      catSt.dirty = true; render(); }
-    else if(a==='catdel'){ catRead(); catSt.items = catSt.items.filter(x=>x.id!==b.dataset.id); catSt.dirty = true; render(); }
-    else if(a==='catreset'){ catLoad(); render(); }
-    else if(a==='catsave'){
-      catRead(); const C = catSt.items;
-      if(C.some(m=>!m.generic)) return toast('Every medication needs a generic name.', true);
-      const bad = C.flatMap(m=>[m.generic, m.trade]).filter(Boolean).find(v=>textErr({}, v)); if(bad) return toast(`“${bad}”: ${textErr({}, bad)}.`, true);
-      const dup = C.map(m=>m.name.toLowerCase()).find((n,i,arr)=>arr.indexOf(n)!==i); if(dup) return toast(`The same medication is listed twice (${dup}).`, true);
-      b.disabled = true;
-      const r = await S.sb.rpc('set_med_catalog', {p_items: C.map(({id,generic,trade,grp,active})=>({id, name:medName({generic,trade}), generic, trade:trade||'', grp, active}))});
-      b.disabled = false; if(r.error) throw r.error;
-      S.appSettings = {...(S.appSettings||{}), med_catalog: r.data.catalog};
-      if(r.data.renamed) await loadAll();
-      catLoad(); toast(r.data.renamed ? `Shared list saved · new names written into ${r.data.renamed} eye(s)` : 'Shared list saved'); render();
+    if(a==='catnew') catEdit(null);
+    else if(a==='catclear'){ catUI.sel.clear(); render(); }
+    else if(a==='catexport'){ const C = catAll(); const items = b.dataset.scope==='sel' ? C.filter(x=>catUI.sel.has(x.id)) : C;
+      await catExport(items, b.dataset.scope==='sel' ? `${items.length}_selected` : 'all'); }
+    else if(a==='catactive'){ const on = b.dataset.on==='1';
+      await saveCatalog(catAll().map(x=>catUI.sel.has(x.id) ? {...x, active:on} : x), `${catUI.sel.size} drug(s) set ${on?'active':'inactive'}`); render(); }
+    else if(a==='catdelsel'){
+      const C = catAll(), pick = C.filter(x=>catUI.sel.has(x.id)), inUse = pick.filter(x=>medEyes(x.id, S.eyes)), del = pick.filter(x=>!medEyes(x.id, S.eyes));
+      if(!del.length) return toast(`The selected drug(s) are used in saved records and cannot be deleted — set them inactive instead.`, true);
+      if(!confirm(`Delete ${del.length} drug(s) from the shared list?${inUse.length?`\n${inUse.length} selected drug(s) are used in saved records and will be kept (set them inactive instead).`:''}`)) return;
+      const ids = new Set(del.map(x=>x.id));
+      await saveCatalog(C.filter(x=>!ids.has(x.id)), `${del.length} drug(s) deleted${inUse.length?` · ${inUse.length} in use kept`:''}`);
+      for(const id of ids) catUI.sel.delete(id); render();
     }
     else if(a==='catpromote'){
-      if(catSt.dirty) return toast('Save or discard the changes in the shared list first.', true);
       if(setupSt.dirty && setupSt.siteId===b.dataset.site) return toast('Save or discard the changes of this hospital first.', true);
       b.disabled = true;
       const r = await S.sb.rpc('admin_med_promote', {p_site:b.dataset.site, p_med_id:b.dataset.id}); if(r.error){ b.disabled = false; throw r.error; }
-      await Promise.all([loadAll(), loadAppSettings()]); catLoad(); if(!setupSt.dirty) setupLoad(setupSt.siteId);
+      await Promise.all([loadAll(), loadAppSettings()]); if(!setupSt.dirty) setupLoad(setupSt.siteId);
       toast(`${r.data.name}: ${r.data.added?'added to the shared list':'merged into the shared entry'} and ticked for ${(siteById(b.dataset.site)||{}).code||'the hospital'}${r.data.records?` · ${r.data.records} eye record(s) updated`:''}`); render();
     }
     else if(a==='catcollect'){
-      if(catSt.dirty) return toast('Save or discard the changes in the shared list first.', true);
       if(setupSt.dirty) return toast('Save or discard the changes of this hospital first.', true);
       if(!confirm('Add every hospital’s own medications to the shared list?\nThe same drug at several hospitals becomes one entry, each hospital keeps it ticked, and saved records are pointed to the shared entry.')) return;
       b.disabled = true;
       const r = await S.sb.rpc('admin_med_collect'); if(r.error){ b.disabled = false; throw r.error; }
-      await Promise.all([loadAll(), loadAppSettings()]); catLoad(); setupLoad(setupSt.siteId);
+      await Promise.all([loadAll(), loadAppSettings()]); setupLoad(setupSt.siteId);
       toast(`${r.data.added} drug(s) added to the shared list, ${r.data.merged} merged with one already there · ${r.data.records} eye record(s) updated`); render();
     }
   }catch(e){ b.disabled = false; toast(errText(e), true); }
