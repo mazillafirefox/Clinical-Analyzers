@@ -334,6 +334,9 @@ tr.dna td{color:var(--muted);background:#F7F7F8}
 .medpick{display:flex;gap:8px;align-items:flex-start;padding:3px 0;font-size:14px;text-transform:none;letter-spacing:0;font-weight:400;color:inherit;cursor:pointer}
 .medpick input{margin-top:3px}
 .medpick.off{opacity:.6}
+.medtx{display:flex;flex-direction:column;min-width:0}
+.medtn{display:block;line-height:1.35}
+.medgn{display:block;font-size:12px;line-height:1.3;color:#6B6B6B;overflow-wrap:anywhere}
 h3.sub{font-size:14px;margin:12px 0 0}
 </style>
 </head>
@@ -1031,7 +1034,7 @@ function setupRead(){                       /* inputs -> state, before any actio
 /* starter list taken from a LASIK order sheet; the hospital edits it */
 const MED_EXAMPLES = [   /* [generic, trade, group] */
   ['sodium hyaluronate 0.18%','Vislube','tear'], ['tobramycin 0.3%','Tobrex','antibiotic'], ['nepafenac 0.1%','Nevanac','nsaid'],
-  ['prednisolone acetate 1%','Pred Forte','steroid'], ['tobramycin 0.3% + dexamethasone 0.1%','Tobradex','steroid'], ['tetracaine 0.5%','','other']];
+  ['prednisolone acetate 1%','Pred Forte','steroid'], ['tobramycin 0.3% + dexamethasone 0.1%','Tobradex','steroid'], ['tetracaine 0.5%','','anesthetic']];
 function viewSetup(siteParam){
   const siteId = isAdmin() ? (siteParam || setupSt.siteId || (S.siteFilter!=='all'&&S.siteFilter) || (S.sites[0]||{}).id) : S.profile.site_id;
   if(!siteId || !siteById(siteId)) return '<div class="banner warn">No hospital yet. An admin adds hospitals under Admin → Hospitals.</div>';
@@ -1077,7 +1080,7 @@ function viewSetup(siteParam){
           <div class="tw"><table><thead><tr><th></th><th>Name in records</th><th>Eyes</th><th>Replace in records with</th><th></th></tr></thead><tbody>
           ${usedS.map(n=>row('Surgeon','surgeon_id',n,sNames.map(x=>[x,x]))).join('')}${usedD.map(v=>row('Device','device_serial',v,dVals)).join('')}</tbody></table></div>
           <div class="actions left"><button class="btn sm" data-act="setupimport">Add them to the list</button></div></div>`; })():''}
-      <p class="hint small">Generic name with strength, e.g. prednisolone acetate 1%; trade name can stay empty for a generic product. Medication groups: artificial tear, antibiotic, NSAID, steroid, other. No device ticked = the surgeon can choose any device of the hospital. When a surgeon has exactly one device, the eye form fills it in.
+      <p class="hint small">Generic name with strength, e.g. prednisolone acetate 1%; trade name can stay empty for a generic product. Medication groups: artificial tear, antibiotic, NSAID, steroid, anaesthetic, other. No device ticked = the surgeon can choose any device of the hospital. When a surgeon has exactly one device, the eye form fills it in.
         Renaming a surgeon, device or medication here and saving also renames it in every saved record of this hospital (and so in the Outcomes Analyzer).</p>
       <div class="actions"><button class="btn" data-act="setupreset">Discard changes</button><button class="btn pri" data-act="setupsave">Save</button></div>
     </div>${catalogCardHtml()}`;
@@ -1913,7 +1916,7 @@ async function saveVisit(eid){
 
 
 /* ---------- medications: hospital list (Setup) + per-eye plan (eye form) ---------- */
-const MED_GROUPS = [['tear','Artificial tear'],['antibiotic','Antibiotic'],['nsaid','NSAID'],['steroid','Steroid'],['other','Other']];
+const MED_GROUPS = [['tear','Artificial tear'],['antibiotic','Antibiotic'],['nsaid','NSAID'],['steroid','Steroid'],['anesthetic','Anaesthetic'],['other','Other']];
 const MED_GRP = Object.fromEntries(MED_GROUPS);
 const MED_STAGES = [['pre','Pre-op','Before surgery'],['intra','Intra-op','In the operating room'],['post','Post-op','After surgery']];
 const DUR_UNITS = [['day','days'],['week','weeks'],['month','months']];
@@ -3997,7 +4000,9 @@ function catMatch(m){
       || medCatalog().find(c=>c.grp===m.grp && lo(c.name)===lo(medName({...m, ...s})));
 }
 const medEyes = (id, eyes) => eyes.filter(e=>medsOf(e.data).some(m=>m.med_id===id)).length;
-const medLabel = x => { const s = medSplit(x); return s.trade && s.generic ? `${esc(s.trade)} <span class="muted">${esc(s.generic)}</span>` : esc(s.trade||s.generic||x.name||''); };
+/* trade name on the first line, generic name smaller on the second (one line when there is only one name) */
+const medLabel = (x, extra='') => { const s = medSplit(x), top = s.trade || s.generic || x.name || '';
+  return `<span class="medtn">${esc(top)}${extra}</span>${s.trade && s.generic ? `<span class="medgn">${esc(s.generic)}</span>` : ''}`; };
 
 /* the hospital's part of the Hospital lists page */
 function medsSetupHtml(siteId, used){
@@ -4006,7 +4011,7 @@ function medsSetupHtml(siteId, used){
     const items = cat.filter(x=>x.grp===g && (x.active!==false || useSet.has(x.id) || medEyes(x.id, used)));
     return items.length ? `<div class="medcol"><div class="medgh">${l}</div>${items.map(x=>`<label class="medpick${x.active===false?' off':''}">
       <input type="checkbox" data-mu="${x.id}" ${useSet.has(x.id)?'checked':''} ${x.active===false&&!useSet.has(x.id)?'disabled':''}>
-      <span>${medLabel(x)}${x.active===false?' <span class="muted small">(inactive)</span>':''}${medEyes(x.id, used)?` <span class="muted small">· ${medEyes(x.id, used)} eye(s)</span>`:''}</span></label>`).join('')}</div>` : '';
+      <span class="medtx">${medLabel(x, `${x.active===false?' <span class="muted small">(inactive)</span>':''}${medEyes(x.id, used)?` <span class="muted small">· ${medEyes(x.id, used)} eye(s)</span>`:''}`)}</span></label>`).join('')}</div>` : '';
   }).join('');
   return `<h2 style="margin-top:22px">Medications</h2>
     <h3 class="sub">From the shared list</h3>
