@@ -4807,7 +4807,7 @@ function rgNomoPanel(V){
 }
 
 /* ---------- medication plan (pre-op, intra-op, post-op) — same fields as the Registry ---------- */
-const RG_MED_GROUPS = [['tear','Artificial tear'],['antibiotic','Antibiotic'],['nsaid','NSAID'],['steroid','Steroid'],['anesthetic','Anaesthetic'],['other','Other']];
+const RG_MED_GROUPS = [['tear','Artificial tear'],['antibiotic','Antibiotic'],['steroid','Corticosteroid'],['nsaid','NSAID'],['abx_steroid','Antibiotic + Corticosteroid'],['glaucoma','Antiglaucoma'],['allergy','Antiallergic'],['mydriatic','Mydriatic / Cycloplegic'],['anesthetic','Local anesthetic'],['other','Other']];
 const RG_MED_STAGES = [['pre','Pre-op','Before surgery'],['intra','Intra-op','In the operating room'],['post','Post-op','After surgery']];
 const RG_DUR_UNITS = [['day','days'],['week','weeks'],['month','months']];
 const RG_MED_F = {times:{k:'times', t:'int', min:1, max:48}, dur:{k:'dur', t:'num', dp:1, min:0.5, max:365}, note:{k:'note', t:'text', free:1, max:200},
