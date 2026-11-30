@@ -1034,10 +1034,19 @@ function viewSetup(siteParam){
       <div class="actions left">${MED_GROUPS.map(([g,l])=>`<button class="btn sm" data-act="setupadd" data-k="medications" data-grp="${g}">+ ${l}</button>`).join('')}
         ${MD.length?'':'<button class="btn sm" data-act="setupmedex">Start from an example list</button>'}</div>
 
-      ${usedS.length||usedD.length?`<div class="banner info">Already used in this hospital's records but not in the list: ${[...usedS.map(n=>'surgeon '+esc(n)), ...usedD.map(n=>'device '+esc(n))].join(', ')}.
-        <button class="btn sm" data-act="setupimport">Add them to the list</button></div>`:''}
+      ${usedS.length||usedD.length?(()=>{
+        const savedL = siteLists(siteId), sNames = savedL.surgeons.map(x=>x.name).filter(Boolean), dVals = savedL.devices.map(d=>[deviceValue(d), deviceLabel(d)]);
+        const row = (kind, field, v, opts) => `<tr><td>${kind}</td><td><b>${esc(v)}</b></td><td class="num">${count(field, v)}</td>
+          <td>${opts.length?`<select data-repto="${esc(field)}|${esc(v)}"><option value="">Choose from the list…</option>${opts.map(([val,l])=>`<option value="${esc(val)}">${esc(l)}</option>`).join('')}</select>`:'<span class="muted small">Nothing in the list yet</span>'}</td>
+          <td class="nowrap">${opts.length?`<button class="btn sm pri" data-act="setupreplace" data-field="${esc(field)}" data-from="${esc(v)}" ${setupSt.dirty?'disabled title="Save the list first"':''}>Replace in ${count(field, v)} eye(s)</button>`:''}</td></tr>`;
+        return `<div class="card" style="margin-top:16px;border-color:#F2C46D"><h2>Names in saved records that are not in the list</h2>
+          <p class="small" style="margin:4px 0 10px">For example a surgeon renamed in the list before renames were carried over to the records. <b>Replace</b> changes the name in every record of this hospital at once;
+            <b>Add them to the list</b> keeps the old name as a choice instead.${setupSt.dirty?' <b>Save the list first.</b>':''}</p>
+          <div class="tw"><table><thead><tr><th></th><th>Name in records</th><th>Eyes</th><th>Replace in records with</th><th></th></tr></thead><tbody>
+          ${usedS.map(n=>row('Surgeon','surgeon_id',n,sNames.map(x=>[x,x]))).join('')}${usedD.map(v=>row('Device','device_serial',v,dVals)).join('')}</tbody></table></div>
+          <div class="actions left"><button class="btn sm" data-act="setupimport">Add them to the list</button></div></div>`; })():''}
       <p class="hint small">Generic name with strength, e.g. prednisolone acetate 1%; trade name can stay empty for a generic product. Medication groups: artificial tear, antibiotic, NSAID, steroid, other. No device ticked = the surgeon can choose any device of the hospital. When a surgeon has exactly one device, the eye form fills it in.
-        Renaming a surgeon, device or medication here also renames it in this hospital's saved records (and so in the Outcomes Analyzer).</p>
+        Renaming a surgeon, device or medication here and saving also renames it in every saved record of this hospital (and so in the Outcomes Analyzer).</p>
       <div class="actions"><button class="btn" data-act="setupreset">Discard changes</button><button class="btn pri" data-act="setupsave">Save</button></div>
     </div>`;
 }
@@ -3912,6 +3921,17 @@ document.addEventListener('click', async ev => {
       await loadAppSettings(); idleMark(true);
       toast(v ? `Everyone is signed out after ${IDLE_CHOICES.find(c=>c[0]===v)?.[1] || v+' minutes'} without activity` : 'Automatic sign-out is off');
     }
+    else if(a==='setupreplace'){
+      const field = b.dataset.field, from = b.dataset.from, sel = $$('[data-repto]').find(x=>x.dataset.repto===`${field}|${from}`), to = sel && sel.value;
+      if(!to) return toast('Choose the name to use instead.', true);
+      setupRead && setupSt.dirty && setupRead();
+      if(setupSt.dirty) return toast('Save the list first (or Discard changes), then replace.', true);
+      if(!confirm(`Replace “${from}” with “${to}” in all records of this hospital?`)) return;
+      b.disabled = true;
+      const r = await S.sb.rpc('replace_in_site_records', {p_site:setupSt.siteId, p_field:field, p_from:from, p_to:to});
+      if(r.error){ b.disabled = false; throw r.error; }
+      await loadAll(); toast(`“${from}” replaced with “${to}” in ${r.data} eye(s)`); render();
+    }
     else if(a==='delaccount'){
       if(!confirm(`Delete the account ${b.dataset.email}?\nThe person can no longer sign in, and has to request an account again if needed. Patient records are not affected.`)) return;
       b.disabled = true;
@@ -3930,7 +3950,7 @@ function afterRender(page){
   if(q){ q.oninput = () => { listQuery=q.value; const pos=q.selectionStart; render().then(()=>{ const n=$('#q'); if(n){ n.focus(); n.setSelectionRange(pos,pos); } }); }; }
   const sf = $('#siteFilter'); if(sf) sf.onchange = () => { S.siteFilter=sf.value; render(); };
   const ss = $('#setupSite'); if(ss) ss.onchange = () => { if(setupSt.dirty && !confirm('Discard unsaved changes?')){ ss.value=setupSt.siteId; return; } location.hash = '#/setup/'+ss.value; };
-  const sfm = $('#setupForm'); if(sfm) sfm.addEventListener('input', () => { if(!setupSt.dirty){ setupSt.dirty = true; } });
+  const sfm = $('#setupForm'); if(sfm) sfm.addEventListener('input', ev => { if(ev.target.closest && ev.target.closest('[data-repto]')) return; if(!setupSt.dirty){ setupSt.dirty = true; } });
   $$('#fuSeg [data-fu]').forEach(b=>b.onclick=()=>{ fuFilter=b.dataset.fu; render(); });
   const ff = (id,k,fn=v=>v) => { const e=$(id); if(e) e.onchange=()=>{ fileFilter[k]=fn(e.type==='checkbox'?e.checked:e.value); render(); }; };
   ff('#ffEye','eye'); ff('#ffStage','stage'); ff('#ffMod','modality'); ff('#ffDel','deleted');
