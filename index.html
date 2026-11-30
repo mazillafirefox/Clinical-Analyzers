@@ -318,6 +318,15 @@ pre.j{white-space:pre-wrap;word-break:break-word;font:11.5px/1.4 var(--mono);bac
 #anaFrame{width:100%;height:100%;border:0;display:block}
 tr.dna td{color:var(--muted);background:#F7F7F8}
 .nowrap{white-space:nowrap}
+
+/* counts on the menu bar */
+.nav a .nb{display:inline-block;min-width:18px;height:18px;padding:0 5px;margin-left:4px;border-radius:9px;background:#F2B233;color:#2B2B2B;font-size:11px;font-weight:700;line-height:18px;text-align:center;vertical-align:1px}
+.nav a .nb.red{background:#E0303F;color:#fff}
+/* automatic sign-out warning */
+.idlewarn{position:fixed;inset:0;z-index:9999;background:rgba(20,20,20,.45);display:flex;align-items:center;justify-content:center;padding:16px}
+.idlebox{background:#fff;border-radius:10px;max-width:420px;padding:20px 22px;box-shadow:0 12px 40px rgba(0,0,0,.3)}
+.idlebox p{margin:8px 0 14px}
+.btn.danger{color:#B3122E;border-color:#E9B8C0}
 </style>
 </head>
 <body>
@@ -603,7 +612,7 @@ async function afterSignIn(user){
   if(error) throw error;
   S.profile = data || null;
   S.setup = null;
-  if(S.profile){ await loadAll(); }
+  if(S.profile){ await Promise.all([loadAll(), loadAppSettings(), loadPendingAccounts()]); }
   else { const r = await S.sb.rpc('setup_status'); S.setup = r.data || null; }
 }
 async function signOut(){
@@ -688,11 +697,12 @@ async function render(){
 
 function topBar(active){
   const site = S.profile.site_id ? siteById(S.profile.site_id) : null;
-  const tab = (k, label) => `<a href="#/${k}" class="${active===k?'on':''}">${label}</a>`;
+  const tab = (k, label, extra='') => `<a href="#/${k}" class="${active===k?'on':''}">${label}${extra}</a>`;
+  const nc = navCounts();
   return `<header class="top">
     <img src="${LOGO_WHITE}" alt="Ziemer">
     <span class="app">Clinical Data</span>
-    <nav class="nav">${tab('patients','Patients')}${tab('followup','Follow-up')}${tab('analyzer','Outcomes Analyzer')}${isEditor()?tab('setup','Hospital lists'):''}${isAdmin()?tab('admin','Admin'):''}
+    <nav class="nav">${tab('patients','Patients')}${tab('followup','Follow-up', navBadge(nc.due+nc.missed, nc.missed>0, `${nc.due} due now · ${nc.missed} missed (not recorded, window passed)`))}${tab('analyzer','Outcomes Analyzer')}${isEditor()?tab('setup','Hospital lists'):''}${isAdmin()?tab('admin','Admin', navBadge(nc.pending, false, `${nc.pending} account request(s) waiting for approval`)):''}
       ${tab('account','Account')}</nav>
     <span class="sp"></span>
     <div class="who"><b>${esc(S.profile.full_name||S.user.email)}</b><br>
@@ -1065,10 +1075,11 @@ async function viewAdmin(tab){
   const r = await S.sb.rpc('admin_list_accounts');
   if(r.error) throw r.error;
   const pend = r.data.filter(a=>!a.role).length;
+  if(S.pendingAccounts !== pend){ S.pendingAccounts = pend; setTimeout(()=>{ const h = $('header.top'); if(h) h.outerHTML = topBar('admin'); }, 0); }
   const siteOpts = sel => `<option value="">—</option>`+S.sites.map(s=>`<option value="${s.id}" ${sel===s.id?'selected':''}>${esc(s.code)}</option>`).join('');
-  return `<div class="head"><h1>Accounts</h1></div>${tabs}${backupBanner()}
+  return `<div class="head"><h1>Accounts</h1></div>${tabs}${backupBanner()}${idleSettingHtml()}
     ${pend?`<div class="banner warn">${pend} account(s) waiting for approval. Choose a role and hospital, then Save.</div>`:''}
-    <div class="banner info">People create their own login with “Request an account” on the sign-in page (and confirm their e-mail). Nothing is visible to them until you grant a role here. “Reset password” e-mails them a link to choose a new one.
+    <div class="banner info">People create their own login with “Request an account” on the sign-in page (and confirm their e-mail). Nothing is visible to them until you grant a role here. “Reset password” e-mails them a link to choose a new one. “Delete” removes an account that has no access (e.g. requested by mistake); to delete an approved account, set it to No access and Save first.
       Admin = all hospitals and images, never HN · Site editor = add and edit own hospital · Site viewer = read own hospital.</div>
     <div class="tw"><table><thead><tr><th>Email</th><th>Name</th><th>Role</th><th>Hospital</th><th>Last sign-in</th><th></th></tr></thead><tbody>
     ${r.data.map(a=>`<tr ${!a.role?'style="background:#FFFBF2"':''}><td>${esc(a.email)}${a.user_id===S.user.id?' <span class="b n">you</span>':''}${!a.role?' <span class="b warn">pending</span>':''}${a.confirmed===false?' <span class="b n" title="The account has not confirmed its e-mail address yet">e-mail not confirmed</span>':''}</td>
@@ -1077,7 +1088,8 @@ async function viewAdmin(tab){
       <td><select data-acsite="${a.user_id}">${siteOpts(a.site_id)}</select></td>
       <td class="small">${a.last_sign_in_at?esc(dtShort(a.last_sign_in_at)):'never'}</td>
       <td class="nowrap"><button class="btn sm pri" data-act="saveaccess" data-id="${a.user_id}">Save</button>
-        <button class="btn sm" data-act="sendreset" data-email="${esc(a.email)}" title="E-mail a password-reset link to this account">Reset password</button></td></tr>`).join('')}
+        <button class="btn sm" data-act="sendreset" data-email="${esc(a.email)}" title="E-mail a password-reset link to this account">Reset password</button>${!a.role && a.user_id!==S.user.id?`
+        <button class="btn sm danger" data-act="delaccount" data-id="${a.user_id}" data-email="${esc(a.email)}" title="Delete this account (requested by mistake or no longer needed)">Delete</button>`:''}</td></tr>`).join('')}
     </tbody></table></div>`;
 }
 
@@ -2190,10 +2202,8 @@ async function runExport(){
   const b = $('#xGo'); b.disabled = true; b.innerHTML = '<span class="spin"></span> Preparing…';
   try{
     /* fresh rows from the database, so the file has what is saved now */
-    const [eyesAll, visitsAll] = await Promise.all([
-      fetchAll('eyes','id,site_id,record_id,patient_id,data,updated_at'),
-      fetchAll('visits','id,eye_id,visit_code,data,updated_at')]);
-    S.eyes = eyesAll; S.visits = visitsAll;
+    await loadAll();                       /* the same loader as the app: the records on screen stay complete */
+    const visitsAll = S.visits;
     const {f, eyes} = exportScope();
     if(!eyes.length){ toast('No eyes match these filters.', true); return; }
     const ids = new Set(eyes.map(e=>e.id)), byEye = {};
@@ -3796,6 +3806,121 @@ document.addEventListener('click', async ev => {
     else if(a==='imcancel'){ BK.imp = null; render(); }
   }catch(e){ b.disabled = false; toast(errText(e), true); }
 });
+
+/* =====================================================================
+   Automatic sign-out after a period without activity (set by the
+   administrator, for everyone) · deleting accounts requested by mistake ·
+   counts on the menu bar
+   ===================================================================== */
+const IDLE = {key:'ziemer_last_active', last:0, wrote:0, warn:null};
+const IDLE_CHOICES = [[0,'Never'],[5,'5 minutes'],[10,'10 minutes'],[15,'15 minutes'],[30,'30 minutes'],[60,'1 hour'],[120,'2 hours'],[240,'4 hours'],[480,'8 hours']];
+const IDLE_DEFAULT = 30;
+
+async function loadAppSettings(){
+  const r = await S.sb.from('app_settings').select('key,value');
+  S.appSettings = r.error ? {} : Object.fromEntries(r.data.map(x=>[x.key, x.value]));
+}
+const idleLimit = () => { const v = (S.appSettings||{}).idle_logout_minutes; return v===undefined || v===null ? IDLE_DEFAULT : Math.max(0, Number(v)||0); };
+function idleMark(force){
+  const now = Date.now(); IDLE.last = now;
+  if(force || now - IDLE.wrote > 5000){ IDLE.wrote = now; try{ localStorage.setItem(IDLE.key, String(now)); }catch(_){} }   /* shared by every tab of the app */
+  if(IDLE.warn) idleWarnClose();
+}
+function idleLast(){ let v = IDLE.last; try{ v = Math.max(v, Number(localStorage.getItem(IDLE.key))||0); }catch(_){} return v; }
+/* a saved session older than the limit (browser closed, computer asleep) is not resumed */
+async function idleStale(){
+  await loadAppSettings();
+  const lim = idleLimit(), last = idleLast();
+  return !!(lim && last && Date.now() - last > lim*60000);
+}
+function idleMsg(){ const lim = idleLimit(); return `You were signed out after ${lim>=60?`${lim/60} hour${lim===60?'':'s'}`:`${lim} minutes`} without activity.`; }
+async function idleSignOut(){
+  idleWarnClose();
+  await signOut();
+  loginMode = 'in'; loginMsg = idleMsg(); loginBad = false; render();
+}
+function idleWarnClose(){ if(IDLE.warn){ IDLE.warn.remove(); IDLE.warn = null; } }
+function idleWarnShow(left){
+  if(!IDLE.warn){
+    IDLE.warn = document.createElement('div');
+    IDLE.warn.className = 'idlewarn';
+    IDLE.warn.innerHTML = `<div class="idlebox" role="alertdialog" aria-live="assertive"><b>Still there?</b>
+      <p>For privacy you will be signed out in <b id="idleLeft"></b> because the system has not been used. Anything not saved yet would be lost.</p>
+      <div class="actions"><button class="btn pri" id="idleStay">Stay signed in</button><button class="btn" id="idleOut">Sign out now</button></div></div>`;
+    document.body.appendChild(IDLE.warn);
+    $('#idleStay').onclick = () => idleMark(true);
+    $('#idleOut').onclick = () => { idleWarnClose(); signOut(); };
+  }
+  $('#idleLeft').textContent = `${Math.max(0, Math.ceil(left))} s`;
+}
+function idleCheck(){
+  if(!S.user || !S.profile) return idleWarnClose();
+  const lim = idleLimit(); if(!lim) return idleWarnClose();
+  const left = lim*60 - (Date.now() - idleLast())/1000;
+  if(left <= 0) idleSignOut();
+  else if(left <= 60) idleWarnShow(left);
+  else idleWarnClose();
+}
+['mousedown','keydown','wheel','touchstart','scroll'].forEach(t => document.addEventListener(t, () => { if(S.user) idleMark(); }, {capture:true, passive:true}));
+document.addEventListener('mousemove', () => { if(S.user && Date.now() - IDLE.last > 2000) idleMark(); }, {capture:true, passive:true});
+document.addEventListener('visibilitychange', () => { if(!document.hidden) idleCheck(); });   /* coming back after sleep */
+window.addEventListener('storage', e => { if(e.key===IDLE.key && IDLE.warn) idleCheck(); });
+setInterval(idleCheck, 1000);
+/* work inside the Outcomes Analyzer counts too */
+function idleHookFrame(f){
+  try{
+    const w = f.contentWindow, d = w && w.document;
+    if(!d || d.__idleHooked || d.URL==='about:blank') return; d.__idleHooked = true;     /* the document is new after each load; the window is not */
+    ['mousedown','keydown','wheel','touchstart','scroll'].forEach(t => d.addEventListener(t, () => idleMark(), {capture:true, passive:true}));
+    d.addEventListener('mousemove', () => { if(Date.now() - IDLE.last > 2000) idleMark(); }, {capture:true, passive:true});
+  }catch(_){}
+}
+new MutationObserver(() => { const f = document.getElementById('anaFrame'); if(f && !f.__idleL){ f.__idleL = true; f.addEventListener('load', () => idleHookFrame(f)); idleHookFrame(f); } })
+  .observe(document.documentElement, {childList:true, subtree:true});
+
+function idleSettingHtml(){
+  const cur = idleLimit();
+  const opts = IDLE_CHOICES.some(([m])=>m===cur) ? IDLE_CHOICES : IDLE_CHOICES.concat([[cur, `${cur} minutes`]]);
+  return `<div class="card" style="margin:0 0 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+    <b>Automatic sign-out</b><span class="muted">Sign everyone out after</span>
+    <select id="idleSel">${opts.map(([m,l])=>`<option value="${m}" ${m===cur?'selected':''}>${l}</option>`).join('')}</select>
+    <span class="muted">without activity. A warning appears 1 minute before.</span>
+    <button class="btn sm pri" data-act="saveidle">Save</button></div>`;
+}
+
+/* ---------- counts on the menu bar ---------- */
+function navCounts(){
+  let due = 0, missed = 0;
+  for(const e of S.eyes||[]) for(const f of followUps(e)){ if(f.status==='due') due++; else if(f.status==='overdue') missed++; }
+  return {due, missed, pending: S.pendingAccounts||0};
+}
+function navBadge(n, red, title){ return n ? ` <span class="nb${red?' red':''}" title="${esc(title)}">${n}</span>` : ''; }
+async function loadPendingAccounts(){
+  if(!isAdmin()) return (S.pendingAccounts = 0);
+  const r = await S.sb.rpc('admin_list_accounts');
+  S.pendingAccounts = r.error ? 0 : r.data.filter(a=>!a.role).length;
+}
+
+document.addEventListener('click', async ev => {
+  const b = ev.target.closest && ev.target.closest('[data-act]'); if(!b) return;
+  const a = b.dataset.act;
+  try{
+    if(a==='saveidle'){
+      const v = Number($('#idleSel').value);
+      const r = await S.sb.from('app_settings').upsert({key:'idle_logout_minutes', value:v, updated_at:new Date().toISOString(), updated_by:S.user.id});
+      if(r.error) throw r.error;
+      await loadAppSettings(); idleMark(true);
+      toast(v ? `Everyone is signed out after ${IDLE_CHOICES.find(c=>c[0]===v)?.[1] || v+' minutes'} without activity` : 'Automatic sign-out is off');
+    }
+    else if(a==='delaccount'){
+      if(!confirm(`Delete the account ${b.dataset.email}?\nThe person can no longer sign in, and has to request an account again if needed. Patient records are not affected.`)) return;
+      b.disabled = true;
+      const r = await S.sb.rpc('admin_delete_account', {p_user:b.dataset.id});
+      if(r.error){ b.disabled = false; throw r.error; }
+      toast('Account deleted'); render();
+    }
+  }catch(e){ toast(errText(e), true); }
+});
 /* =====================================================================
    Wiring + boot
    ===================================================================== */
@@ -3838,7 +3963,7 @@ document.addEventListener('click', async ev => {
         b.disabled=true; b.innerHTML='<span class="spin"></span>';
         const {data, error} = await S.sb.auth.signInWithPassword({email:$('#lEmail').value.trim(), password:$('#lPass').value});
         if(error){ loginMsg = /invalid/i.test(error.message)?'Email or password is not correct.':errText(error); loginBad=true; return render(); }
-        loginMsg=''; await afterSignIn(data.user); location.hash='#/'; render(); break; }
+        loginMsg=''; idleMark(true); await afterSignIn(data.user); location.hash='#/'; render(); break; }
       case 'signup': {
         const email=$('#lEmail').value.trim(), password=$('#lPass').value, name=$('#lName').value.trim();
         if(password.length<8){ loginMsg='Use a password of at least 8 characters.'; loginBad=true; return render(); }
@@ -3947,6 +4072,7 @@ document.addEventListener('keydown', e => {
   if(e.key==='Enter' && e.target && e.target.id==='lPass'){ const b=$('[data-act="signin"],[data-act="signup"]'); b && b.click(); }
 });
 
+const LINK_LOGIN = /access_token=/.test(location.hash);      /* opened from an e-mail link (confirm, reset password) */
 (async function boot(){
   try{ document.fonts.load('400 12px "Noto Sans Thai"'); document.fonts.load('600 12px "Noto Sans Thai"'); }catch(e){}   /* canvas text (maps) needs the font ready */
   root().innerHTML = '<div class="login"><span class="spin" style="color:#fff"></span></div>';
@@ -3955,7 +4081,8 @@ document.addEventListener('keydown', e => {
   try{
     await connect(cfg);
     const {data:{session}} = await S.sb.auth.getSession();
-    if(session) await afterSignIn(session.user);
+    if(session && !LINK_LOGIN && await idleStale()){ await S.sb.auth.signOut(); loginMsg = idleMsg(); loginBad = false; }
+    else if(session){ idleMark(true); await afterSignIn(session.user); }
   }catch(e){ loginMsg = errText(e); loginBad = true; }
   render();
 })();
