@@ -327,6 +327,14 @@ tr.dna td{color:var(--muted);background:#F7F7F8}
 .idlebox{background:#fff;border-radius:10px;max-width:420px;padding:20px 22px;box-shadow:0 12px 40px rgba(0,0,0,.3)}
 .idlebox p{margin:8px 0 14px}
 .btn.danger{color:#B3122E;border-color:#E9B8C0}
+
+/* shared medication list: ticks per hospital */
+.medgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px 18px;margin:6px 0 4px}
+.medgh{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#6B6B6B;margin:0 0 4px}
+.medpick{display:flex;gap:8px;align-items:flex-start;padding:3px 0;font-size:14px;text-transform:none;letter-spacing:0;font-weight:400;color:inherit;cursor:pointer}
+.medpick input{margin-top:3px}
+.medpick.off{opacity:.6}
+h3.sub{font-size:14px;margin:12px 0 0}
 </style>
 </head>
 <body>
@@ -1006,9 +1014,10 @@ function viewFollowup(){
 let setupSt = {siteId:null, devices:[], surgeons:[], medications:[], dirty:false};
 const newId = p => p + Math.random().toString(36).slice(2, 8);
 function setupLoad(siteId){
-  const L = siteLists(siteId);
+  const L = siteLists(siteId), st = (siteById(siteId)||{}).settings || {};
   setupSt = {siteId, devices: L.devices.map(d=>({...d})), surgeons: L.surgeons.map(x=>({...x, devices:[...(x.devices||[])], active:x.active!==false})),
-    medications: L.medications.map(x=>({...x, ...medSplit(x), active:x.active!==false})), dirty:false};
+    medications: (Array.isArray(st.medications) ? st.medications : []).map(x=>({...x, ...medSplit(x), active:x.active!==false})),
+    medUse: Array.isArray(st.med_use) ? [...st.med_use] : [], dirty:false};
 }
 function setupRead(){                       /* inputs -> state, before any action */
   for(const d of setupSt.devices){ const n=$(`[data-dn="${d.id}"]`), sn=$(`[data-ds="${d.id}"]`); if(n) d.name=n.value.trim(); if(sn) d.serial=sn.value.trim(); }
@@ -1017,6 +1026,7 @@ function setupRead(){                       /* inputs -> state, before any actio
     const boxes = $$(`[data-sd="${x.id}"]`); if(boxes.length) x.devices = boxes.filter(b=>b.checked).map(b=>b.value); }
   for(const m of setupSt.medications){ const gn=$(`[data-mgn="${m.id}"]`), tn=$(`[data-mtn="${m.id}"]`), g=$(`[data-mg="${m.id}"]`), a=$(`[data-ma="${m.id}"]`);
     if(gn) m.generic=gn.value.trim(); if(tn) m.trade=tn.value.trim(); if(g) m.grp=g.value; if(a) m.active=a.checked; m.name = medName(m); }
+  const mu = $$('[data-mu]'); if(mu.length) setupSt.medUse = [...new Set([...setupSt.medUse.filter(id=>!mu.some(x=>x.dataset.mu===id)), ...mu.filter(x=>x.checked).map(x=>x.dataset.mu)])];
 }
 /* starter list taken from a LASIK order sheet; the hospital edits it */
 const MED_EXAMPLES = [   /* [generic, trade, group] */
@@ -1054,17 +1064,7 @@ function viewSetup(siteParam){
         <td><button class="linkbtn dang" data-act="setupdel" data-k="surgeons" data-id="${x.id}">Remove</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">No surgeon yet.</td></tr>'}
       </tbody></table></div>
       <div class="actions left"><button class="btn sm" data-act="setupadd" data-k="surgeons">+ Add surgeon</button></div>
-      <h2 style="margin-top:22px">Medications</h2>
-      <div class="tw"><table class="st"><thead><tr><th>Generic name <b>*</b></th><th>Trade name</th><th style="width:170px">Group <b>*</b></th><th>Active</th><th>Eyes</th><th></th></tr></thead><tbody>
-      ${MED_GROUPS.flatMap(([g])=>MD.filter(m=>m.grp===g)).concat(MD.filter(m=>!MED_GRP[m.grp])).map(m=>`<tr><td><input type="text" data-mgn="${m.id}" value="${esc(m.generic||'')}" placeholder="e.g. prednisolone acetate 1%"></td>
-        <td><input type="text" data-mtn="${m.id}" value="${esc(m.trade||'')}" placeholder="e.g. Pred Forte"></td>
-        <td><select data-mg="${m.id}">${MED_GROUPS.map(([g,l])=>`<option value="${g}" ${m.grp===g?'selected':''}>${l}</option>`).join('')}</select></td>
-        <td><input type="checkbox" data-ma="${m.id}" ${m.active?'checked':''} title="Inactive drugs stay on old records but are not offered for new ones"></td>
-        <td class="num">${medUse(m.id)}</td>
-        <td><button class="linkbtn dang" data-act="setupdel" data-k="medications" data-id="${m.id}">Remove</button></td></tr>`).join('') || '<tr><td colspan="6" class="muted">No medication yet.</td></tr>'}
-      </tbody></table></div>
-      <div class="actions left">${MED_GROUPS.map(([g,l])=>`<button class="btn sm" data-act="setupadd" data-k="medications" data-grp="${g}">+ ${l}</button>`).join('')}
-        ${MD.length?'':'<button class="btn sm" data-act="setupmedex">Start from an example list</button>'}</div>
+      ${medsSetupHtml(siteId, used)}
 
       ${usedS.length||usedD.length?(()=>{
         const savedL = siteLists(siteId), sNames = savedL.surgeons.map(x=>x.name).filter(Boolean), dVals = savedL.devices.map(d=>[deviceValue(d), deviceLabel(d)]);
@@ -1080,7 +1080,7 @@ function viewSetup(siteParam){
       <p class="hint small">Generic name with strength, e.g. prednisolone acetate 1%; trade name can stay empty for a generic product. Medication groups: artificial tear, antibiotic, NSAID, steroid, other. No device ticked = the surgeon can choose any device of the hospital. When a surgeon has exactly one device, the eye form fills it in.
         Renaming a surgeon, device or medication here and saving also renames it in every saved record of this hospital (and so in the Outcomes Analyzer).</p>
       <div class="actions"><button class="btn" data-act="setupreset">Discard changes</button><button class="btn pri" data-act="setupsave">Save</button></div>
-    </div>`;
+    </div>${catalogCardHtml()}`;
 }
 
 /* ---------- admin ---------- */
@@ -1616,10 +1616,15 @@ function noteK2(V){
 }
 
 /* ---------- surgeons and devices of a hospital (Setup page) ---------- */
+const medCatalog = () => { const c = (S.appSettings||{}).med_catalog; return Array.isArray(c) ? c : []; };
+/* medications of a hospital = the shared list (offered when ticked by the hospital; the rest stays known for old records) + its own */
 function siteLists(siteId){
   const st = (siteById(siteId)||{}).settings || {};
+  const use = new Set(Array.isArray(st.med_use) ? st.med_use : []);
+  const shared = medCatalog().map(x=>({...x, central:true, active: x.active!==false && use.has(x.id)}));
+  const own = (Array.isArray(st.medications) ? st.medications : []).map(x=>({...x, central:false}));
   return { devices: Array.isArray(st.devices) ? st.devices : [], surgeons: Array.isArray(st.surgeons) ? st.surgeons : [],
-           medications: Array.isArray(st.medications) ? st.medications : [] };
+           medications: shared.concat(own) };
 }
 const deviceValue = d => (d.serial||'').trim() || d.name;            /* stored in device_serial */
 const deviceLabel = d => d.serial ? `${d.name} · SN ${d.serial}` : d.name;
@@ -3973,6 +3978,110 @@ document.addEventListener('click', async ev => {
     }
   }catch(e){ toast(errText(e), true); }
 });
+
+/* =====================================================================
+   Shared medication list: kept once by the administrator, each hospital
+   ticks the drugs it uses (plus, if needed, drugs of its own).
+   ===================================================================== */
+let catSt = {items:null, dirty:false};
+function catLoad(){ catSt = {items: medCatalog().map(x=>({...x, ...medSplit(x), active:x.active!==false})), dirty:false}; }
+function catRead(){
+  for(const m of catSt.items||[]){ const gn=$(`[data-cgn="${m.id}"]`), tn=$(`[data-ctn="${m.id}"]`), g=$(`[data-cg="${m.id}"]`), a=$(`[data-ca="${m.id}"]`);
+    if(gn) m.generic=gn.value.trim(); if(tn) m.trade=tn.value.trim(); if(g) m.grp=g.value; if(a) m.active=a.checked; m.name = medName(m); }
+}
+const medEyes = (id, eyes) => eyes.filter(e=>medsOf(e.data).some(m=>m.med_id===id)).length;
+const medLabel = x => { const s = medSplit(x); return s.trade && s.generic ? `${esc(s.trade)} <span class="muted">${esc(s.generic)}</span>` : esc(s.trade||s.generic||x.name||''); };
+
+/* the hospital's part of the Hospital lists page */
+function medsSetupHtml(siteId, used){
+  const cat = medCatalog(), useSet = new Set(setupSt.medUse||[]), own = setupSt.medications;
+  const groups = MED_GROUPS.map(([g,l])=>{
+    const items = cat.filter(x=>x.grp===g && (x.active!==false || useSet.has(x.id) || medEyes(x.id, used)));
+    return items.length ? `<div class="medcol"><div class="medgh">${l}</div>${items.map(x=>`<label class="medpick${x.active===false?' off':''}">
+      <input type="checkbox" data-mu="${x.id}" ${useSet.has(x.id)?'checked':''} ${x.active===false&&!useSet.has(x.id)?'disabled':''}>
+      <span>${medLabel(x)}${x.active===false?' <span class="muted small">(inactive)</span>':''}${medEyes(x.id, used)?` <span class="muted small">· ${medEyes(x.id, used)} eye(s)</span>`:''}</span></label>`).join('')}</div>` : '';
+  }).join('');
+  return `<h2 style="margin-top:22px">Medications</h2>
+    <h3 class="sub">From the shared list</h3>
+    <p class="muted small" style="margin:2px 0 8px">Tick the drugs this hospital uses; only ticked drugs are offered in the eye form. The shared list is the same for every hospital${isAdmin()?' — edit it in the card below.':' and kept by the administrator.'}</p>
+    ${cat.length ? `<div class="medgrid">${groups}</div>` : `<div class="muted">The shared list is still empty${isAdmin()?' — create it in the card below, or move the hospitals’ own lists into it.':'.'}</div>`}
+    <h3 class="sub" style="margin-top:18px">This hospital only</h3>
+    <p class="muted small" style="margin:2px 0 8px">For a drug no other hospital uses.${isAdmin()?'':' Drugs that several hospitals use belong in the shared list: ask the administrator.'}</p>
+    <div class="tw"><table class="st"><thead><tr><th>Generic name <b>*</b></th><th>Trade name</th><th style="width:170px">Group <b>*</b></th><th>Active</th><th>Eyes</th><th></th></tr></thead><tbody>
+    ${MED_GROUPS.flatMap(([g])=>own.filter(m=>m.grp===g)).concat(own.filter(m=>!MED_GRP[m.grp])).map(m=>`<tr><td><input type="text" data-mgn="${m.id}" value="${esc(m.generic||'')}" placeholder="e.g. prednisolone acetate 1%"></td>
+      <td><input type="text" data-mtn="${m.id}" value="${esc(m.trade||'')}" placeholder="e.g. Pred Forte"></td>
+      <td><select data-mg="${m.id}">${MED_GROUPS.map(([g,l])=>`<option value="${g}" ${m.grp===g?'selected':''}>${l}</option>`).join('')}</select></td>
+      <td><input type="checkbox" data-ma="${m.id}" ${m.active?'checked':''} title="Inactive drugs stay on old records but are not offered for new ones"></td>
+      <td class="num">${medEyes(m.id, used)}</td>
+      <td><button class="linkbtn dang" data-act="setupdel" data-k="medications" data-id="${m.id}">Remove</button></td></tr>`).join('') || '<tr><td colspan="6" class="muted">None.</td></tr>'}
+    </tbody></table></div>
+    <div class="actions left">${MED_GROUPS.map(([g,l])=>`<button class="btn sm" data-act="setupadd" data-k="medications" data-grp="${g}">+ ${l}</button>`).join('')}
+      ${own.length||cat.length?'':'<button class="btn sm" data-act="setupmedex">Start from an example list</button>'}</div>`;
+}
+
+/* administrator: the shared list itself */
+function catalogCardHtml(){
+  if(!isAdmin()) return '';
+  if(!catSt.items || !catSt.dirty) catLoad();
+  const C = catSt.items, eyes = S.eyes;
+  const hosp = id => S.sites.filter(s=>((s.settings||{}).med_use||[]).includes(id)).length;
+  const ownTotal = S.sites.reduce((n,s)=>n + (((s.settings||{}).medications)||[]).length, 0);
+  return `<div class="card" id="catForm" style="margin-top:16px"><h2>Shared medication list · all hospitals</h2>
+    <p class="muted small" style="margin:2px 0 10px">Kept here once; each hospital ticks the drugs it uses. Renaming a drug and saving renames it in every hospital’s saved records.
+      A drug in use cannot be removed — untick “Active” and it is no longer offered for new records.</p>
+    ${catSt.dirty?'<div class="banner warn">Unsaved changes in the shared list.</div>':''}
+    <div class="tw"><table class="st"><thead><tr><th>Generic name <b>*</b></th><th>Trade name</th><th style="width:170px">Group <b>*</b></th><th>Active</th><th>Hospitals</th><th>Eyes</th><th></th></tr></thead><tbody>
+    ${MED_GROUPS.flatMap(([g])=>C.filter(m=>m.grp===g)).concat(C.filter(m=>!MED_GRP[m.grp])).map(m=>{ const n = medEyes(m.id, eyes); return `<tr>
+      <td><input type="text" data-cgn="${m.id}" value="${esc(m.generic||'')}" placeholder="e.g. sodium hyaluronate 0.18%"></td>
+      <td><input type="text" data-ctn="${m.id}" value="${esc(m.trade||'')}" placeholder="e.g. Vislube"></td>
+      <td><select data-cg="${m.id}">${MED_GROUPS.map(([g,l])=>`<option value="${g}" ${m.grp===g?'selected':''}>${l}</option>`).join('')}</select></td>
+      <td><input type="checkbox" data-ca="${m.id}" ${m.active?'checked':''}></td>
+      <td class="num">${hosp(m.id)}</td><td class="num">${n}</td>
+      <td>${n?'<span class="muted small">in use</span>':`<button class="linkbtn dang" data-act="catdel" data-id="${m.id}">Remove</button>`}</td></tr>`; }).join('') || '<tr><td colspan="7" class="muted">No medication yet.</td></tr>'}
+    </tbody></table></div>
+    <div class="actions left">${MED_GROUPS.map(([g,l])=>`<button class="btn sm" data-act="catadd" data-grp="${g}">+ ${l}</button>`).join('')}
+      ${C.length?'':'<button class="btn sm" data-act="catex">Start from an example list</button>'}</div>
+    ${ownTotal?`<div class="banner info" style="margin-top:12px">The hospitals still have ${ownTotal} drug(s) of their own.
+      <button class="btn sm" data-act="catcollect">Move them into the shared list</button>
+      <span class="small muted">The same drug at several hospitals becomes one entry; each hospital keeps it ticked; saved records point to the shared entry.</span></div>`:''}
+    <div class="actions"><button class="btn" data-act="catreset">Discard changes</button><button class="btn pri" data-act="catsave">Save shared list</button></div></div>`;
+}
+
+document.addEventListener('input', ev => { if(ev.target.closest && ev.target.closest('#catForm') && catSt.items && !catSt.dirty){ catSt.dirty = true; } }, true);
+document.addEventListener('click', async ev => {
+  const b = ev.target.closest && ev.target.closest('[data-act]'); if(!b) return;
+  const a = b.dataset.act; if(!/^cat/.test(a)) return;
+  try{
+    if(a==='catadd'){ catRead(); const id = 'c' + Math.random().toString(36).slice(2, 10);
+      catSt.items.push({id, name:'', generic:'', trade:'', grp:b.dataset.grp||'other', active:true}); catSt.dirty = true;
+      await render(); const i = $(`[data-cgn="${id}"]`); i && i.focus(); }
+    else if(a==='catex'){ catRead(); for(const [generic,trade,grp] of MED_EXAMPLES) catSt.items.push({id:'c'+Math.random().toString(36).slice(2,10), generic, trade, name:medName({generic,trade}), grp, active:true});
+      catSt.dirty = true; render(); }
+    else if(a==='catdel'){ catRead(); catSt.items = catSt.items.filter(x=>x.id!==b.dataset.id); catSt.dirty = true; render(); }
+    else if(a==='catreset'){ catLoad(); render(); }
+    else if(a==='catsave'){
+      catRead(); const C = catSt.items;
+      if(C.some(m=>!m.generic)) return toast('Every medication needs a generic name.', true);
+      const bad = C.flatMap(m=>[m.generic, m.trade]).filter(Boolean).find(v=>textErr({}, v)); if(bad) return toast(`“${bad}”: ${textErr({}, bad)}.`, true);
+      const dup = C.map(m=>m.name.toLowerCase()).find((n,i,arr)=>arr.indexOf(n)!==i); if(dup) return toast(`The same medication is listed twice (${dup}).`, true);
+      b.disabled = true;
+      const r = await S.sb.rpc('set_med_catalog', {p_items: C.map(({id,generic,trade,grp,active})=>({id, name:medName({generic,trade}), generic, trade:trade||'', grp, active}))});
+      b.disabled = false; if(r.error) throw r.error;
+      S.appSettings = {...(S.appSettings||{}), med_catalog: r.data.catalog};
+      if(r.data.renamed) await loadAll();
+      catLoad(); toast(r.data.renamed ? `Shared list saved · new names written into ${r.data.renamed} eye(s)` : 'Shared list saved'); render();
+    }
+    else if(a==='catcollect'){
+      if(catSt.dirty) return toast('Save or discard the changes in the shared list first.', true);
+      if(setupSt.dirty) return toast('Save or discard the changes of this hospital first.', true);
+      if(!confirm('Move every hospital’s own medications into the shared list?\nThe same drug at several hospitals becomes one entry, each hospital keeps it ticked, and saved records are pointed to the shared entry.')) return;
+      b.disabled = true;
+      const r = await S.sb.rpc('admin_med_collect'); if(r.error){ b.disabled = false; throw r.error; }
+      await Promise.all([loadAll(), loadAppSettings()]); catLoad(); setupLoad(setupSt.siteId);
+      toast(`${r.data.added} drug(s) added to the shared list, ${r.data.merged} merged with one already there · ${r.data.records} eye record(s) updated`); render();
+    }
+  }catch(e){ b.disabled = false; toast(errText(e), true); }
+});
 /* =====================================================================
    Wiring + boot
    ===================================================================== */
@@ -4101,13 +4210,16 @@ document.addEventListener('click', async ev => {
         const badName = [...MD.flatMap(m=>[m.generic, m.trade]), ...D.flatMap(d=>[d.name, d.serial]), ...SG.map(x=>x.name)].filter(Boolean).find(v=>textErr({}, v));
         if(badName) return toast(`“${badName}”: ${textErr({}, badName)}.`, true);
         const dupM = MD.map(m=>m.name.toLowerCase()).find((n,i,a)=>a.indexOf(n)!==i); if(dupM) return toast(`The same medication is listed twice (${dupM}).`, true);
+        const inCat = MD.find(m=>medCatalog().some(c=>c.name.toLowerCase()===m.name.toLowerCase()));
+        if(inCat) return toast(`${inCat.name} is in the shared list — tick it there instead of adding it for this hospital.`, true);
         if(D.some(d=>!d.name)) return toast('Every device needs a laser / model name.', true);
         if(SG.some(x=>!x.name)) return toast('Every surgeon needs a name.', true);
         const dupS = SG.map(x=>x.name.toLowerCase()).find((n,i,a)=>a.indexOf(n)!==i); if(dupS) return toast('The same surgeon is listed twice.', true);
         const dupD = D.map(deviceValue).find((n,i,a)=>a.indexOf(n)!==i); if(dupD) return toast(`Two devices have the same serial / name (${dupD}).`, true);
         const r = await S.sb.rpc('set_site_lists', {p_site:setupSt.siteId, p_devices:D.map(({id,name,serial})=>({id,name,serial:serial||''})),
           p_surgeons:SG.map(({id,name,devices,active})=>({id,name,devices,active})),
-          p_medications:MD.map(({id,generic,trade,grp,active})=>({id,name:medName({generic,trade}),generic,trade:trade||'',grp,active}))});
+          p_medications:MD.map(({id,generic,trade,grp,active})=>({id,name:medName({generic,trade}),generic,trade:trade||'',grp,active})),
+          p_med_use:setupSt.medUse});
         if(r.error) return toast(errText(r.error), true);
         const ren = r.data._renamed || {}; delete r.data._renamed;
         const nRen = (ren.surgeon||0) + (ren.device||0) + (ren.medication||0);

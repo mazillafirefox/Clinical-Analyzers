@@ -4825,7 +4825,8 @@ function rgMedsOf(v){
 }
 /* the hospital's medication list, when this Analyzer runs inside the app and the site is known */
 function rgMedList(V){
-  try{ if(typeof ZP!=='undefined' && ZP){ const s = ZP.S.sites.find(x=>x.code===String(V.site||'').trim()); const m = s && s.settings && s.settings.medications; return Array.isArray(m) ? m : []; } }catch(_){}
+  try{ if(typeof ZP!=='undefined' && ZP){ const s = ZP.S.sites.find(x=>x.code===String(V.site||'').trim()); if(s && typeof ZP.siteLists==='function') return ZP.siteLists(s.id).medications;   /* shared list (ticked) + the hospital's own */
+    const m = s && s.settings && s.settings.medications; return Array.isArray(m) ? m : []; } }catch(_){}
   return [];
 }
 function rgMedsHtml(V){
