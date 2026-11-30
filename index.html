@@ -1037,7 +1037,7 @@ function viewSetup(siteParam){
       ${usedS.length||usedD.length?`<div class="banner info">Already used in this hospital's records but not in the list: ${[...usedS.map(n=>'surgeon '+esc(n)), ...usedD.map(n=>'device '+esc(n))].join(', ')}.
         <button class="btn sm" data-act="setupimport">Add them to the list</button></div>`:''}
       <p class="hint small">Generic name with strength, e.g. prednisolone acetate 1%; trade name can stay empty for a generic product. Medication groups: artificial tear, antibiotic, NSAID, steroid, other. No device ticked = the surgeon can choose any device of the hospital. When a surgeon has exactly one device, the eye form fills it in.
-        Renaming a surgeon here does not change records already saved.</p>
+        Renaming a surgeon, device or medication here also renames it in this hospital's saved records (and so in the Outcomes Analyzer).</p>
       <div class="actions"><button class="btn" data-act="setupreset">Discard changes</button><button class="btn pri" data-act="setupsave">Save</button></div>
     </div>`;
 }
@@ -4057,7 +4057,12 @@ document.addEventListener('click', async ev => {
           p_surgeons:SG.map(({id,name,devices,active})=>({id,name,devices,active})),
           p_medications:MD.map(({id,generic,trade,grp,active})=>({id,name:medName({generic,trade}),generic,trade:trade||'',grp,active}))});
         if(r.error) return toast(errText(r.error), true);
-        siteById(setupSt.siteId).settings = r.data; setupLoad(setupSt.siteId); toast('Hospital lists saved'); render(); break; }
+        const ren = r.data._renamed || {}; delete r.data._renamed;
+        const nRen = (ren.surgeon||0) + (ren.device||0) + (ren.medication||0);
+        if(nRen) await loadAll();                         /* renamed in saved records: every page and the Analyzer show the new name */
+        siteById(setupSt.siteId).settings = r.data; setupLoad(setupSt.siteId);
+        toast(nRen ? `Hospital lists saved · new name written into ${[ren.surgeon&&`${ren.surgeon} eye(s) for surgeon`, ren.device&&`${ren.device} for device`, ren.medication&&`${ren.medication} for medication`].filter(Boolean).join(', ')}` : 'Hospital lists saved');
+        render(); break; }
       case 'saveaccess': {
         const role = $(`[data-acrole="${id}"]`).value, site = $(`[data-acsite="${id}"]`).value || null, name=$(`[data-acname="${id}"]`).value;
         const r = role ? await S.sb.rpc('admin_set_access', {p_user:id, p_role:role, p_site:site, p_full_name:name})
