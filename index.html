@@ -84,6 +84,7 @@ td.num{font-family:var(--mono);text-align:right;white-space:nowrap}
 .b.ok{background:var(--ok-lt);color:var(--ok)} .b.warn{background:var(--warn-lt);color:var(--warn)}
 .b.bad{background:var(--bad-lt);color:var(--bad)} .b.n{background:#EEF0F2;color:var(--graphite)}
 .b.red{background:var(--red-lt);color:var(--red-dk)}
+td.appt{white-space:nowrap} td.appt .ad{font-weight:600} td.appt .dchip{margin-left:4px} td.appt .win{font-size:11px;color:#9A9DA2;margin-top:2px}
 .banner{border-radius:9px;padding:10px 14px;margin:0 0 14px;font-size:13.5px;border:1px solid}
 .banner.info{background:#F1F5FB;border-color:#D5E1F2}
 .banner.ok{background:var(--ok-lt);border-color:#C5E3CF}
@@ -692,8 +693,16 @@ function followUps(eye, today=todayISO()){
     else if(since >= lo) status='due';
     else if(lo - since <= 14) status='soon';
     else status='later';
-    return {k:V.k, en:V.en, lo, hi, from:addDays(sd,lo), to:addDays(sd,hi), status, visit:v};
+    return {k:V.k, en:V.en, lo, hi, on:addDays(sd,V.days), from:addDays(sd,lo), to:addDays(sd,hi), status, visit:v};
   });
+}
+/* "in 3 days" / "Today" / "2 days ago" chip for a planned visit date */
+function daysChip(on, today=todayISO()){
+  const n = daysBetween(today, on);
+  if(n===0) return '<span class="b red dchip">Today</span>';
+  if(n===1) return '<span class="b warn dchip">Tomorrow</span>';
+  if(n>1) return `<span class="b ${n<=7?'warn':'n'} dchip">in ${n} days</span>`;
+  return `<span class="b bad dchip">${-n} day${n<-1?'s':''} ago</span>`;
 }
 const STATUS_BADGE = {done:'<span class="b ok">Done</span>', due:'<span class="b red">Due now</span>',
   overdue:'<span class="b bad">Missed</span>', soon:'<span class="b warn">Soon</span>', later:'<span class="b n">Later</span>',
@@ -1015,14 +1024,14 @@ function viewFollowup(){
                  || VISITS.findIndex(v=>v.k===a.f.k) - VISITS.findIndex(v=>v.k===b.f.k));   /* same order as Patients */
   const n = s => items.filter(x=>x.f.status===s).length;
   const nDna = S.eyes.filter(e=>!(isAdmin() && S.siteFilter!=='all' && e.site_id!==S.siteFilter)).reduce((k,e)=>k+followUps(e).filter(f=>f.status==='dna').length, 0);
-  return `<div class="head"><div><h1>Follow-up</h1><div class="muted">“Due between” is the window in which a visit still counts in the Outcomes Analyzer: the planned day ±25% (at least ±2 days), e.g. 1 Week = day 5–9.</div></div><span class="sp"></span>
+  return `<div class="head"><div><h1>Follow-up</h1><div class="muted">The appointment is the planned day after surgery (1 Week = day 7). The grey line under it is the window in which the visit still counts in the Outcomes Analyzer: the planned day ±25% (at least ±2 days), e.g. 1 Week = day 5–9.</div></div><span class="sp"></span>
     <div class="toolbar">${isAdmin()?`<select id="siteFilter"><option value="all">All hospitals</option>${S.sites.map(s=>`<option value="${s.id}" ${S.siteFilter===s.id?'selected':''}>${esc(s.code)}</option>`).join('')}</select>`:''}
     ${nDna?`<span class="muted small" title="Visits marked did not attend">${nDna} did not attend</span>`:''}
     <div class="seg" id="fuSeg">${[['action',`To do (${n('due')+n('soon')})`],['due',`Due now (${n('due')})`],['soon',`Next 14 days (${n('soon')})`],['overdue',`Missed (${n('overdue')})`]]
       .map(([k,l])=>`<button data-fu="${k}" class="${fuFilter===k?'on':''}">${l}</button>`).join('')}</div></div></div>
-    ${shown.length?`<div class="tw"><table><thead><tr><th>Status</th><th>Patient</th><th>Eye</th><th>Procedure</th><th>Surgery</th><th>Next visit</th><th title="The visit counts in the Outcomes Analyzer when it falls between these dates: planned day ±25% (at least ±2 days)">Due between</th><th></th></tr></thead><tbody>
+    ${shown.length?`<div class="tw"><table><thead><tr><th>Status</th><th>Patient</th><th>Eye</th><th>Procedure</th><th>Surgery</th><th>Next visit</th><th title="Planned date; the grey line is the window in which the visit still counts in the Outcomes Analyzer (planned day ±25%, at least ±2 days)">Appointment</th><th></th></tr></thead><tbody>
     ${shown.map(({p,e,f})=>`<tr><td>${STATUS_BADGE[f.status]}</td><td class="mono"><a href="#/patient/${p.id}">${esc(p.patient_code)}</a></td><td>${esc(e.data.side)}</td>
-      <td>${esc(e.data.procedure||'')}</td><td>${dmy(e.data.surgery_date)}</td><td><b>${f.en}</b></td><td>${dmy(f.from)} – ${dmy(f.to)}</td>
+      <td>${esc(e.data.procedure||'')}</td><td>${dmy(e.data.surgery_date)}</td><td><b>${f.en}</b></td><td class="appt"><span class="ad">${dmy(f.on)}</span> ${daysChip(f.on)}<div class="win">window ${dmy(f.from)} – ${dmy(f.to)}</div></td>
       <td class="nowrap">${isEditor()?`<a class="btn sm" href="#/visit/${e.id}/${f.k}">Record</a>${f.status==='overdue'?` <button class="btn sm" data-act="dna" data-eye="${e.id}" data-code="${f.k}" title="The patient did not come for this visit">Did not attend</button>`:''}`:''}</td></tr>`).join('')}</tbody></table></div>`
     :`<div class="card empty">Nothing in this list.</div>`}`;
 }
