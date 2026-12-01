@@ -44,7 +44,7 @@ a{color:var(--red)}
 @media(max-width:1200px){ .top{gap:10px;padding:0 12px} .top .app{display:none} .nav{margin-left:4px} .nav a{padding:8px 9px} }
 @media(max-width:1000px){ .top .who{display:none} .nav{flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none;white-space:nowrap} .nav::-webkit-scrollbar{display:none}
   .top .sp{display:none} }
-@media(max-width:600px){ .head>*{min-width:0;max-width:100%} .seg{max-width:100%;min-width:0;overflow-x:auto;flex:0 1 auto} .seg button,.seg a{flex:0 0 auto} .nomo{overflow-x:auto} .top img{height:24px} .top .btnx{padding:4px 8px;font-size:12px} main{padding-left:12px;padding-right:12px} }
+@media(max-width:600px){ .head>*{min-width:0;max-width:100%} .form{grid-template-columns:1fr!important} .seg{max-width:100%!important;min-width:0;overflow-x:auto;flex:0 1 auto} .seg button,.seg a{flex:0 0 auto} .nomo{overflow-x:auto} .top img{height:24px} .top .btnx{padding:4px 8px;font-size:12px} main{padding-left:12px;padding-right:12px} }
 
 main{max-width:1240px;margin:0 auto;padding:22px 20px 80px}
 h1{font-family:var(--cond);font-size:22px;letter-spacing:.02em;margin:0 0 4px}
@@ -276,6 +276,21 @@ table.fu tfoot td{border-bottom:none;text-align:center}
 .rtile .rn{font-size:26px;font-weight:700;line-height:1.1} .rtile .rl{font-size:12.5px;font-weight:600;margin-top:2px} .rtile .rs{font-size:11.5px;color:var(--muted);margin-top:2px}
 .rgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:14px} .rgrid>.card{margin:0 0 14px;min-width:0}
 table.rep td.barc{width:30%}
+.helpwrap{display:grid;grid-template-columns:230px 1fr;gap:16px;align-items:start}
+.helptoc{position:sticky;top:74px;display:flex;flex-direction:column;padding:10px} .helptoc a{padding:6px 10px;border-radius:6px;color:var(--ink);text-decoration:none;font-size:13.5px}
+.helptoc a:hover{background:#F3F3F4} .helptoc a.on{background:var(--graphite);color:#fff}
+.helpbody{display:flex;flex-direction:column;gap:14px;min-width:0} .card.help{scroll-margin-top:74px;line-height:1.65} .card.help h4{margin:12px 0 4px}
+.card.help ul,.card.help ol{padding-left:20px;margin:6px 0} .card.help li{margin:3px 0}
+table.hk th{width:120px;text-transform:none;letter-spacing:0;font-size:13px;color:var(--ink);position:static}
+dl.faq dt{font-weight:600;margin-top:10px} dl.faq dd{margin:2px 0 0 0;color:#3A3C40}
+@media(max-width:800px){ .helpwrap{grid-template-columns:1fr} .helptoc{position:static;flex-direction:row;flex-wrap:wrap} }
+a.rtile.hl{display:block;color:inherit;text-decoration:none} a.rtile.hl:hover{border-color:#C9CBCF;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+.rtile.t-red .rn{color:var(--red-dk)} .rtile.t-bad .rn{color:var(--bad)} .rtile.t-warn .rn{color:var(--warn)}
+.kpis3{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:4px 0 8px}
+.kpis3 div{border:1px solid var(--rule);border-radius:8px;padding:8px 10px} .kpis3 b{display:block;font-size:22px} .kpis3 span{font-size:12px;color:var(--muted)}
+.trleg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;margin:6px 0 2px} .trleg i,.trdot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:0}
+table.trt td.trm,table.trt th.trm{background:#FBF3F3}
+#printRoot .trleg{font-size:8pt} #printRoot .trdot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:4px}
 table.rep tr.grp th{text-align:center;border-bottom:1px solid var(--rule);padding-bottom:2px} table.rep tr.grp th:not(:empty){background:#F1F2F3}
 table.rep tr.exc td{color:var(--muted);background:#F7F7F8} table.rep tr.tot td{border-top:2px solid var(--graphite);background:#FAFAFB}
 table.cases td,table.cases th,table.grouped td,table.grouped th{padding-left:7px;padding-right:7px} .lossb{color:var(--bad);font-weight:700}
@@ -707,7 +722,8 @@ async function afterSignIn(user){
   if(error) throw error;
   S.profile = data || null;
   S.setup = null;
-  if(S.profile){ await Promise.all([loadAll(), loadAppSettings(), loadPendingAccounts()]); }
+  if(S.profile){ await Promise.all([loadAll(), loadAppSettings(), loadPendingAccounts()]);
+    S.sb.rpc('auto_backup_if_due').then(r=>{ S.autoBackup = r.data || null; }, ()=>{}); }   /* the day's automatic backup, in the background */
   else { const r = await S.sb.rpc('setup_status'); S.setup = r.data || null; }
 }
 async function signOut(){
@@ -789,7 +805,9 @@ async function render(){
   const [a,b,c] = route();
   let body='';
   try{
-    if(!a || a==='patients') body = viewPatients();
+    if(!a || a==='home') body = await viewHome();
+    else if(a==='patients') body = viewPatients();
+    else if(a==='help') body = viewHelp(b);
     else if(a==='patient') body = viewPatient(b);
     else if(a==='eye') body = viewEyeForm(b, c);
     else if(a==='visit') body = viewVisitForm(b, c);
@@ -802,8 +820,9 @@ async function render(){
     else if(a==='analyzer'){ root().innerHTML = topBar('analyzer'); anaShow(true); return; }
     else body = viewPatients();
   }catch(e){ body = `<div class="banner bad">${esc(errText(e))}</div>`; }
-  root().innerHTML = topBar(a||'patients') + `<main>${body}</main>`;
-  afterRender(a||'patients');
+  root().innerHTML = topBar(a||'home') + `<main>${body}</main>`;
+  afterRender(a||'home');
+  if(a==='help' && b){ const el = $('#h_'+b); if(el) el.scrollIntoView({block:'start'}); }
   if(a==='setup' && c){ const el = $('#set_'+c); if(el) el.scrollIntoView({block:'start'}); }
 }
 
@@ -814,8 +833,8 @@ function topBar(active){
   return `<header class="top">
     <img src="${LOGO_WHITE}" alt="Ziemer">
     <span class="app">Clinical Data</span>
-    <nav class="nav">${tab('patients','Patients')}${tab('followup','Follow-up', navBadge(nc.due+nc.missed, nc.missed>0, `${nc.due} due now · ${nc.missed} missed (not recorded, window passed)`))}${tab('analyzer','Outcomes Analyzer')}${tab('reports','Reports')}${isEditor()?tab('setup','Hospital lists', navBadge(nc.ownMeds, false, `${nc.ownMeds} drug(s) added by hospitals, not in the shared list yet`)):''}${isAdmin()?tab('admin','Admin', navBadge(nc.pending, false, `${nc.pending} account request(s) waiting for approval`)):''}
-      ${tab('account','Account')}</nav>
+    <nav class="nav">${tab('home','Home')}${tab('patients','Patients')}${tab('followup','Follow-up', navBadge(nc.due+nc.missed, nc.missed>0, `${nc.due} due now · ${nc.missed} missed (not recorded, window passed)`))}${tab('analyzer','Outcomes Analyzer')}${tab('reports','Reports')}${isEditor()?tab('setup','Hospital lists', navBadge(nc.ownMeds, false, `${nc.ownMeds} drug(s) added by hospitals, not in the shared list yet`)):''}${isAdmin()?tab('admin','Admin', navBadge(nc.pending, false, `${nc.pending} account request(s) waiting for approval`)):''}
+      ${tab('account','Account')}${tab('help','Help')}</nav>
     <span class="sp"></span>
     <div class="who"><b>${esc(S.profile.full_name||S.user.email)}</b><br>
       <span class="chip">${esc(ROLE_LABEL[S.profile.role])}${site?' · '+esc(site.code):''}</span></div>
@@ -3757,11 +3776,28 @@ const countTxt = c => {
     ${part('sites','','Hospitals')}${part('patients','','Patients')}${part('eyes','','Eyes')}${part('visits','','Follow-up visits')}</tbody></table></div>
     ${(c.new_site_codes||[]).length?`<p class="small">New hospital${c.new_site_codes.length>1?'s':''}: <b>${c.new_site_codes.map(esc).join(', ')}</b> — rename ${c.new_site_codes.length>1?'them':'it'} under Admin › Hospitals afterwards.</p>`:''}
     ${c.hn_restored||c.hn_skipped?`<p class="small">HN: ${c.hn_restored||0} restored${c.hn_skipped?`, <b>${c.hn_skipped} not restored</b> (the backup comes from another Supabase project, or the HN is already used by another patient)`:''}.</p>`:''}
+    ${c.study_eye_cleared?`<p class="small"><b>${c.study_eye_cleared} patient(s)</b> had both eyes marked as the pre-selected study eye in the backup: the mark is removed from both eyes (choose one again if needed).</p>`:''}
     ${c.mode==='replace'&&c.kept_with_files?`<p class="small">${c.kept_with_files} patient(s) not in the backup are kept because files are attached to them.</p>`:''}`;
 };
 
+async function loadAutoBackups(){
+  const r = await S.sb.rpc('admin_auto_backups');
+  BK.auto = r.error ? {err: errText(r.error)} : r.data;
+  const k = (S.appSettings||{}).auto_backup_keep; BK.keep = k ? Number(k) : 14;
+}
+const kb = n => n==null ? '–' : n < 1024*1024 ? `${Math.max(1, Math.round(n/1024))} KB` : `${(n/1024/1024).toFixed(1)} MB`;
+const AB_KIND = {scheduled:'Nightly', auto:'At sign-in', manual:'Made by hand'};
+function autoBackupsHtml(){
+  const A = BK.auto;
+  if(!A) return '';
+  if(A.err) return `<div class="banner bad">${esc(A.err)}</div>`;
+  if(!A.length) return '<div class="muted">No automatic backup yet — the first one is made at the next sign-in, or press “Make a copy now”.</div>';
+  return `<div class="tw"><table id="abList"><thead><tr><th>Made</th><th>How</th><th class="num">Patients</th><th class="num">Eyes</th><th class="num">Visits</th><th class="num">Size</th><th></th></tr></thead><tbody>
+    ${A.map(b=>`<tr><td>${esc(dtShort(b.created_at))}</td><td>${AB_KIND[b.kind]||esc(b.kind)}</td><td class="num">${b.patients}</td><td class="num">${b.eyes}</td><td class="num">${b.visits}</td><td class="num">${kb(b.bytes)}</td>
+      <td class="nowrap"><button class="btn sm" data-act="abget" data-id="${b.id}">Download</button> <button class="btn sm" data-act="abrestore" data-id="${b.id}">Restore…</button></td></tr>`).join('')}</tbody></table></div>`;
+}
 async function viewBackup(tabs){
-  await lastBackup();
+  await Promise.all([lastBackup(), loadAutoBackups()]);
   const L = BK.last;
   const R = BK.restore, I = BK.imp;
   const nP = S.patients.length, nE = S.eyes.length, nV = S.visits.length;
@@ -3773,6 +3809,13 @@ async function viewBackup(tabs){
       <p class="muted small">Last backup: ${L?`${esc(dtShort(L.at))} (${daysSince(L.at)} day${daysSince(L.at)===1?'':'s'} ago)`:'never'}.
         Make one at least once a week and keep the files somewhere safe (they contain clinical data).</p>
       <div class="actions" style="justify-content:flex-start"><button class="btn pri" data-act="bkdownload">Download backup (.json)</button></div></div>
+
+    <div class="card" style="margin-top:16px" id="autoBk"><h2>Automatic backups</h2>
+      <p>Every day the system keeps a copy of all records inside the database — at night, and in any case at the first sign-in of the day.
+        The last ${esc(String(BK.keep))} copies are kept. Use them to go back after a mistake (a wrong import, a deletion).
+        They are stored in the same Supabase project, so still download a backup file now and then and keep it somewhere else.</p>
+      ${autoBackupsHtml()}
+      <div class="actions" style="justify-content:flex-start"><button class="btn" data-act="abnow">Make a copy now</button></div></div>
 
     <div class="card" style="margin-top:16px"><h2>Restore from a backup</h2>
       <p>Choose a backup file. You see what would change before anything is written; a backup of the current data is downloaded first, then the restore runs as one step (all or nothing).</p>
@@ -3970,6 +4013,15 @@ document.addEventListener('click', async ev => {
     if(a==='bkdownload'){ b.disabled = true; await makeBackup(); toast('Backup downloaded'); render(); }
     else if(a==='bkrestore') await runRestore(b);
     else if(a==='bkcancel'){ BK.restore = null; render(); }
+    else if(a==='abnow'){ b.disabled = true; const r = await S.sb.rpc('admin_auto_backup_now'); if(r.error) throw r.error; toast('Copy made'); render(); }
+    else if(a==='abget' || a==='abrestore'){
+      b.disabled = true; const r = await S.sb.rpc('admin_auto_backup_get', {p_id: Number(b.dataset.id)}); b.disabled = false;
+      if(r.error) throw r.error;
+      const name = `ziemer_auto_backup_${String(r.data.created_at).slice(0,16).replace(/[:T]/g,'')}.json`;
+      if(a==='abget'){ downloadText(name, JSON.stringify(r.data, null, 1)); toast('Backup downloaded'); }
+      else { BK.restore = {name: 'Automatic backup of ' + dtShort(r.data.created_at), mode: 'merge', data: r.data};
+        render().then(()=>{ const el = $('#bkPrev'); if(el) el.scrollIntoView({block:'center'}); restorePreview(); }); }
+    }
     else if(a==='imapply') await runImport(b);
     else if(a==='imcancel'){ BK.imp = null; render(); }
   }catch(e){ b.disabled = false; toast(errText(e), true); }
@@ -4651,8 +4703,8 @@ function viewReports(tab){
     ${repF.preset==='custom'?`<input type="date" id="repFrom" value="${esc(repF.from)}" title="Surgery from"><input type="date" id="repTo" value="${esc(repF.to)}" title="Surgery to">`:''}
     <select id="repProc"><option value="all">All procedures</option>${procs.map(p=>`<option ${repF.proc===p?'selected':''}>${esc(p)}</option>`).join('')}</select>
     <button class="btn" data-act="repxlsx">Export Excel</button><button class="btn" data-act="repprint">Print / PDF</button></div>`;
-  const tabs = `<div class="seg noprint" id="repTabs">${[['summary','Summary'],['cases','Case list'],['grouped','Grouped'],['quality','Data quality']].map(([k,l])=>`<a href="#/reports/${k}" class="${tab===k?'on':''}">${l}</a>`).join('')}</div>`;
-  const body = tab==='quality' ? repQualityHtml() : tab==='cases' ? repCasesHtml() : tab==='grouped' ? repGroupedHtml() : repSummaryHtml();
+  const tabs = `<div class="seg noprint" id="repTabs">${[['summary','Summary'],['cases','Case list'],['grouped','Grouped'],['trends','Trends'],['quality','Data quality']].map(([k,l])=>`<a href="#/reports/${k}" class="${tab===k?'on':''}">${l}</a>`).join('')}</div>`;
+  const body = tab==='quality' ? repQualityHtml() : tab==='cases' ? repCasesHtml() : tab==='grouped' ? repGroupedHtml() : tab==='trends' ? repTrendsHtml() : repSummaryHtml();
   return `<div class="head"><div><h1>Reports</h1><div class="muted">${esc(repScopeText())} · made ${dmy(todayISO())}</div></div><span class="sp"></span>${tabs}</div>
     ${filt}<div id="repBody">${body}</div>`;
 }
@@ -4733,6 +4785,12 @@ async function repExport(){
   add('Grouped', [[`Grouped by ${REP_GROUPS[repF.grp]} · outcome at ${visName(repF.vis)}`], [], [REP_GROUPS[repF.grp],'Patients','Eyes','Excluded','Mean age','Mean pre-op SE','Due at visit','Recorded at visit','Eyes with outcome','Mean SE','SD','SE ±0.50 D %','SE ±1.00 D %','UDVA 20/20+ %','CDVA loss ≥2 lines (eyes)','Intra-op events (eyes)','Post-op complications (eyes)','Enhancements'],
     ...[...G.groups, {...G.total, label:'Total'}].map(a=>[a.label, a.pts, a.eyes, a.excl, r2(a.age), r2(a.preSE), a.due, a.rec, a.nv, r2(a.mean), r2(a.sd), pctN(a.w50,a.nse), pctN(a.w100,a.nse), pctN(a.u20,a.nud), a.nls?a.loss2:null, a.intra, a.post, a.enh])],
     [22,9,6,9,9,13,12,15,15,9,7,12,12,13,22,20,24,13]);
+  { const T = trendData(repEyes()), cols = ['eyes','nse','mean','sd','w50','w100','u20','loss','fu','due','rec'];
+    const r1 = v => v===null||v===undefined ? null : Math.round(v*10)/10;
+    add('Trends', [[`Outcome at ${VISITS.find(V=>V.k===trF.vis).en} · by ${TR_PER[trF.per].toLowerCase()} of surgery`], [],
+      [TR_PER[trF.per], TR_SPLIT[trF.split], 'Eyes operated', 'Eyes with outcome', 'Mean SE (D)', 'SD (D)', 'SE ±0.50 D %', 'SE ±1.00 D %', 'UDVA 20/20+ %', 'CDVA loss ≥2 lines %', 'Follow-up %', 'Due', 'Recorded'],
+      ...T.periods.flatMap(p=>T.groups.map(g=>{ const st = g.cells[p]; return [perLabel(p, trF.per), g.name, st.eyes, st.nse, r2(st.mean), r2(st.sd), r1(st.w50), r1(st.w100), r1(st.u20), r1(st.loss), r1(st.fu), st.due, st.rec]; }))],
+      [12,22,13,16,11,8,13,13,14,19,12,7,9]); }
   add('Data quality', [['Severity','Topic','Patient','Eye','Hospital','Item'],
     ...Q.map(x=>[{error:'Fix',warn:'Check',info:'Info'}[x.sev], DQ_CATS[x.cat], x.p.patient_code, x.side, (siteById(x.p.site_id)||{}).code||'', x.issue])], [9,16,14,5,9,70]);
   const site = repSite(), code = site==='all' ? 'All' : (siteById(site)||{}).code || '';
@@ -4760,6 +4818,119 @@ document.addEventListener('input', ev => { const t = ev.target; if(!t || t.id!==
   repF.q = t.value; const pos = t.selectionStart; render().then(()=>{ const n = $('#repQ'); if(n){ n.focus(); n.setSelectionRange(pos,pos); } }); });
 
 /* =====================================================================
+   Reports › Trends: outcomes over time, by the period of surgery
+   (month / quarter / year), optionally one line per surgeon, procedure
+   or hospital. Same rules as the other reports: included eyes, the chosen
+   visit recorded, visits after an enhancement left out.
+   ===================================================================== */
+let trF = {vis:'m3', per:'quarter', split:'none', metric:'w50'};
+const TR_PER = {month:'Month', quarter:'Quarter', year:'Year'};
+const TR_SPLIT = {none:'All together', surgeon:'Surgeon', procedure:'Procedure', site:'Hospital'};
+const TR_METRIC = {
+  w50:  {l:'SE within ±0.50 D', u:'%', pct:true},
+  w100: {l:'SE within ±1.00 D', u:'%', pct:true},
+  u20:  {l:'UDVA 20/20 or better', u:'%', pct:true},
+  mean: {l:'Mean SE', u:'D', pct:false},
+  fu:   {l:'Follow-up completion', u:'%', pct:true},
+  loss: {l:'CDVA loss ≥2 lines', u:'%', pct:true}
+};
+const TR_COLORS = ['#C4262E','#4D4F53','#2E7D4F','#A66300','#2B6CB0','#7B4BA8'];
+const perKey = (iso, per) => { const s = String(iso||''); if(!isoOk(s)) return null;
+  return per==='month' ? s.slice(0,7) : per==='year' ? s.slice(0,4) : `${s.slice(0,4)} Q${Math.ceil(Number(s.slice(5,7))/3)}`; };
+const perLabel = (k, per) => per==='month' ? `${k.slice(5,7)}/${k.slice(0,4)}` : k;
+/* all periods between the first and the last, so gaps show as gaps */
+function perRange(keys, per){
+  if(!keys.length) return [];
+  const s = [...keys].sort(), out = [];
+  if(per==='year'){ for(let y=+s[0]; y<=+s[s.length-1]; y++) out.push(String(y)); return out; }
+  if(per==='month'){ let [y,m] = s[0].split('-').map(Number); const [Y,M] = s[s.length-1].split('-').map(Number);
+    while(y<Y || (y===Y && m<=M)){ out.push(`${y}-${String(m).padStart(2,'0')}`); m++; if(m>12){ m=1; y++; } } return out; }
+  let [y,q] = [+s[0].slice(0,4), +s[0].slice(-1)]; const [Y,Q] = [+s[s.length-1].slice(0,4), +s[s.length-1].slice(-1)];
+  while(y<Y || (y===Y && q<=Q)){ out.push(`${y} Q${q}`); q++; if(q>4){ q=1; y++; } } return out;
+}
+function trendStats(rows, vk){
+  const inc = rows.filter(r=>r.inc), withV = inc.filter(r=>r.v);
+  const se = withV.map(r=>r.se).filter(x=>x!==null), ud = withV.map(r=>r.ud).filter(x=>x!==null), ls = withV.map(r=>r.loss).filter(x=>x!==null);
+  const m = se.length ? se.reduce((a,b)=>a+b,0)/se.length : null;
+  const due = inc.map(r=>followUps(r.e).find(f=>f.k===vk)).filter(f=>f && ['done','dna','overdue'].includes(f.status));
+  const P = (a,b) => b ? a/b*100 : null;
+  return {eyes: rows.length, n: withV.length, nse: se.length, due: due.length, rec: due.filter(f=>f.status==='done').length,
+    w50: P(se.filter(x=>Math.abs(x)<=0.5+1e-9).length, se.length), w100: P(se.filter(x=>Math.abs(x)<=1+1e-9).length, se.length),
+    u20: P(ud.filter(x=>x<=1e-9).length, ud.length), mean: m, sd: se.length>1 ? Math.sqrt(se.reduce((a,b)=>a+(b-m)**2,0)/(se.length-1)) : null,
+    fu: P(due.filter(f=>f.status==='done').length, due.length), loss: P(ls.filter(x=>x>=0.2-1e-9).length, ls.length)};
+}
+/* {periods, groups:[{name, cells:{period: stats}}]} */
+function trendData(eyes, o=trF){
+  const rows = eyes.map(e=>eyeRow(e, o.vis));
+  const gname = r => o.split==='surgeon' ? (r.d.surgeon_id||'–') : o.split==='procedure' ? (r.d.procedure||'–') : o.split==='site' ? (r.site||'–') : 'All eyes';
+  const by = {};
+  rows.forEach(r=>{ const k = perKey(r.d.surgery_date, o.per); if(!k) return; const g = gname(r); ((by[g] ||= {})[k] ||= []).push(r); });
+  const periods = perRange([...new Set(Object.values(by).flatMap(x=>Object.keys(x)))], o.per);
+  const groups = Object.entries(by).map(([name, cells])=>({name, total: Object.values(cells).reduce((a,c)=>a+c.length,0),
+    cells: Object.fromEntries(periods.map(p=>[p, trendStats(cells[p]||[], o.vis)]))}))
+    .sort((a,b)=>b.total-a.total).slice(0, TR_COLORS.length);
+  return {periods, groups, more: Object.keys(by).length - groups.length};
+}
+const trVal = (st, m) => st[m]===null || st[m]===undefined ? null : st[m];
+const trTxt = (v, m) => v===null ? '–' : TR_METRIC[m].pct ? `${Math.round(v)}%` : f2(v);
+/* line chart: x = periods, y = metric, one line per group, n under each point; no point when there are no eyes */
+function trendSvg(T, m, {w=900, h=300, small=false}={}){
+  const M = TR_METRIC[m], P = T.periods;
+  if(!P.length) return '';
+  const vals = T.groups.flatMap(g=>P.map(p=>trVal(g.cells[p], m))).filter(v=>v!==null);
+  let lo = M.pct ? 0 : Math.min(-1, ...vals.map(v=>Math.floor(v*2)/2)), hi = M.pct ? 100 : Math.max(0.5, ...vals.map(v=>Math.ceil(v*2)/2));
+  if(lo===hi){ lo -= 0.5; hi += 0.5; }
+  const L = small ? 34 : 46, R = small ? 30 : 36, Tp = 14, B = small ? 30 : 44, X = i => L + (P.length===1 ? (w-L-R)/2 : i*(w-L-R)/(P.length-1)), Y = v => Tp + (hi-v)/(hi-lo)*(h-Tp-B);
+  const ticks = M.pct ? [0,25,50,75,100] : Array.from({length:5}, (_,i)=>lo+i*(hi-lo)/4);
+  const every = Math.ceil(P.length / (small ? 6 : 14));
+  let s = `<svg class="trsvg" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(M.l)} by ${esc(TR_PER[trF.per]||'period')}" style="width:100%;height:auto;font-family:var(--sans)">`;
+  ticks.forEach(t=>{ s += `<line x1="${L}" x2="${w-R}" y1="${Y(t)}" y2="${Y(t)}" stroke="#E2E3E5"/><text x="${L-6}" y="${Y(t)+4}" text-anchor="end" font-size="${small?10:11}" fill="#6B6E73">${M.pct?Math.round(t)+'%':f2(t)}</text>`; });
+  if(!M.pct && lo<0 && hi>0) s += `<line x1="${L}" x2="${w-R}" y1="${Y(0)}" y2="${Y(0)}" stroke="#9A9DA2"/>`;
+  P.forEach((p,i)=>{ if(i%every===0 || i===P.length-1) s += `<text x="${X(i)}" y="${h-B+16}" text-anchor="middle" font-size="${small?10:11}" fill="#6B6E73">${esc(perLabel(p, trF.per))}</text>`; });
+  T.groups.forEach((g,gi)=>{
+    const c = TR_COLORS[gi], pts = P.map((p,i)=>{ const v = trVal(g.cells[p], m); return v===null ? null : [X(i), Y(v), g.cells[p], p]; });
+    let d = '', pen = false; pts.forEach(q=>{ if(!q){ pen = false; return; } d += `${pen?'L':'M'}${q[0].toFixed(1)},${q[1].toFixed(1)} `; pen = true; });
+    if(d) s += `<path d="${d}" fill="none" stroke="${c}" stroke-width="2"/>`;
+    pts.forEach(q=>{ if(!q) return; const n = m==='fu' ? q[2].due : m==='mean' ? q[2].nse : q[2].nse;
+      s += `<circle cx="${q[0]}" cy="${q[1]}" r="${small?3:4}" fill="${c}"><title>${esc(g.name)} · ${esc(perLabel(q[3], trF.per))}: ${trTxt(trVal(q[2], m), m)} (n=${q[2][m==='fu'?'due':m==='u20'?'n':'nse']})</title></circle>`;
+      if(!small && T.groups.length===1) s += `<text x="${q[0]}" y="${q[1]-9}" text-anchor="middle" font-size="10.5" fill="#232427">${trTxt(trVal(q[2], m), m)}</text><text x="${q[0]}" y="${h-B+30}" text-anchor="middle" font-size="10" fill="#9A9DA2">n=${m==='fu'?q[2].due:q[2].nse}</text>`; });
+  });
+  s += '</svg>';
+  const legend = T.groups.length>1 ? `<div class="trleg">${T.groups.map((g,i)=>`<span><i style="background:${TR_COLORS[i]}"></i>${esc(g.name)}</span>`).join('')}${T.more>0?`<span class="muted">+${T.more} more (table)</span>`:''}</div>` : '';
+  return s + legend;
+}
+function trendTableHtml(T, m){
+  const cols = ['eyes','nse','mean','w50','w100','u20','loss','fu'];
+  const hd = {eyes:'Eyes operated', nse:'Eyes with outcome', mean:'Mean SE ± SD (D)', w50:'SE ±0.50 D', w100:'SE ±1.00 D', u20:'UDVA 20/20+', loss:'CDVA loss ≥2', fu:'Follow-up'};
+  const cell = (st, k) => k==='eyes' ? st.eyes||'' : k==='nse' ? st.nse||'' : k==='mean' ? (st.mean===null?'–':`${f2(st.mean)}${st.sd===null?'':' ± '+st.sd.toFixed(2)}`)
+    : k==='fu' ? (st.due?`${Math.round(st.fu)}% <span class="muted small">(${st.rec}/${st.due})</span>`:'–') : trTxt(st[k], k);
+  return `<table class="rep trt"><thead><tr><th>${esc(TR_PER[trF.per])}</th>${T.groups.length>1?`<th>${esc(TR_SPLIT[trF.split])}</th>`:''}${cols.map(k=>`<th class="num${k===m?' trm':''}">${hd[k]}</th>`).join('')}</tr></thead><tbody>
+    ${T.periods.flatMap(p=>T.groups.map((g,gi)=>{ const st = g.cells[p]; if(!st.eyes && T.groups.length>1) return '';
+      return `<tr>${gi===0||T.groups.length===1?`<td class="nowrap"><b>${esc(perLabel(p, trF.per))}</b></td>`:'<td></td>'}${T.groups.length>1?`<td><i class="trdot" style="background:${TR_COLORS[gi]}"></i>${esc(g.name)}</td>`:''}${cols.map(k=>`<td class="num${k===m?' trm':''}">${cell(st,k)}</td>`).join('')}</tr>`; })).join('')}
+  </tbody></table>`;
+}
+function repTrendsHtml(){
+  const eyes = repEyes();
+  if(!eyes.length) return '<div class="card empty">No eyes with a surgery in this period.</div>';
+  const T = trendData(eyes);
+  const sel = (id, obj, cur, f=x=>x) => `<select id="${id}">${Object.entries(obj).filter(([k])=>id!=='trSplit'||k!=='site'||(isAdmin()&&repSite()==='all')).map(([k,l])=>`<option value="${k}" ${cur===k?'selected':''}>${esc(f(l))}</option>`).join('')}</select>`;
+  return `<div class="toolbar noprint" style="margin:0 0 10px">
+      <label class="small muted" for="trMetric">Show</label>${sel('trMetric', TR_METRIC, trF.metric, x=>x.l)}
+      <label class="small muted" for="trVis">at</label><select id="trVis">${VISITS.map(V=>`<option value="${V.k}" ${trF.vis===V.k?'selected':''}>${V.en}</option>`).join('')}</select>
+      <label class="small muted" for="trPer">per</label>${sel('trPer', TR_PER, trF.per)}
+      <label class="small muted" for="trSplit">lines</label>${sel('trSplit', TR_SPLIT, trF.split)}</div>
+    <div class="card"><h2>${esc(TR_METRIC[trF.metric].l)} · ${esc(VISITS.find(V=>V.k===trF.vis).en)} · by ${esc(TR_PER[trF.per].toLowerCase())} of surgery</h2>
+      ${T.periods.length?trendSvg(T, trF.metric):'<div class="empty">No surgery dates.</div>'}
+      <p class="hint small">Each point = the eyes operated in that ${esc(TR_PER[trF.per].toLowerCase())} with the ${esc(VISITS.find(V=>V.k===trF.vis).en)} visit recorded (n under the point). Recent periods fill up as their follow-up visits are recorded. Included eyes only; visits after an enhancement are left out.</p></div>
+    <div class="card"><div class="tw">${trendTableHtml(T, trF.metric)}</div></div>`;
+}
+document.addEventListener('change', ev => {
+  const t = ev.target; if(!t) return;
+  const k = {trMetric:'metric', trVis:'vis', trPer:'per', trSplit:'split'}[t.id];
+  if(k){ trF[k] = t.value; render(); }
+});
+
+/* =====================================================================
    Printing: every report and the patient report are printed from their own
    print layout (#printRoot), not from the screen. Table headers repeat on
    every page, rows are never split, nothing is cut off at the page edge.
@@ -4781,7 +4952,16 @@ function printLayout(){
     if(t==='cases') return {title:'Case list', html: printCases(), landscape:true};
     if(t==='grouped') return {title:'Grouped report', html: printGrouped(), landscape:true};
     if(t==='quality') return {title:'Data quality', html: printQuality(), landscape:false};
+    if(t==='trends') return {title:'Outcome trends', html: printTrends(), landscape:true};
     return {title:'Summary report', html: printSummary(), landscape:false};
+  }
+  if(a==='analyzer'){
+    const f = $('#anaFrame'), w = f && f.contentWindow; let D = null;
+    try{ D = w && w.zPrintDoc && w.zPrintDoc(); }catch(_){ D = null; }
+    if(!D) return null;
+    return {title: D.title, landscape: false, html: '<div id="anaPrintHost"></div>',
+      after: root => { const h = root.querySelector('#anaPrintHost'); const sh = h.attachShadow({mode:'open'});
+        sh.innerHTML = `<style>${D.css}</style>${D.html}`; }};
   }
   if(a==='patient' && patientById(b)) return {title:`Patient report ${patientById(b).patient_code}`, html: printPatient(patientById(b)), landscape:false};
   return null;
@@ -4789,7 +4969,7 @@ function printLayout(){
 function preparePrint(){
   const L = printLayout(); if(!L) return false;
   let root = $('#printRoot'); if(!root){ root = document.createElement('div'); root.id = 'printRoot'; document.body.appendChild(root); }
-  root.innerHTML = L.html;
+  root.innerHTML = L.html; if(L.after) L.after(root);
   let st = $('#printPage'); if(!st){ st = document.createElement('style'); st.id = 'printPage'; document.head.appendChild(st); }
   const foot = (L.title + ' · ' + dmy(todayISO())).replace(/["\\\\]/g,'');
   st.textContent = `@media print{ @page{size:A4 ${L.landscape?'landscape':'portrait'};margin:11mm 10mm 13mm;
@@ -5004,6 +5184,192 @@ function printPatient(p){
     <div class="sign"><div>Examined by</div><div>Date</div></div>`;
 }
 document.addEventListener('click', ev => { const b = ev.target.closest('[data-act="printpatient"]'); if(b) printNow(); });
+
+function printTrends(){
+  const eyes = repEyes(), T = trendData(eyes), V = VISITS.find(v=>v.k===trF.vis).en;
+  const head = printHead('Outcome trends', `${scopeLine()} · ${esc(TR_METRIC[trF.metric].l)} at ${esc(V)} · by ${esc(TR_PER[trF.per].toLowerCase())} of surgery${trF.split!=='none'?' · one line per '+esc(TR_SPLIT[trF.split].toLowerCase()):''}`);
+  if(!T.periods.length) return head + '<p>No eyes.</p>';
+  const tbl = trendTableHtml(T, trF.metric).replace(/class="num/g, 'class="n').replace(/<span class="muted small">/g, '<span class="muted">');
+  return head + `<div class="keep">${trendSvg(T, trF.metric, {w:1000, h:300})}</div>${tbl}
+    <div class="note">Each point = eyes operated in that period with the ${esc(V)} visit recorded. Included eyes only; visits after an enhancement are left out.</div>`;
+}
+
+/* =====================================================================
+   Home: what needs attention today and how things are going, for the
+   hospital chosen (admin) or the account's own hospital.
+   ===================================================================== */
+function withRep(over, fn){ const old = {...repF}; Object.assign(repF, over); try{ return fn(); } finally{ Object.assign(repF, old); } }
+function homeScope(){ return isAdmin() ? (S.siteFilter || 'all') : S.profile.site_id; }
+const inScope = (siteId) => { const s = homeScope(); return s==='all' || siteId===s; };
+function casesSvg(eyes){
+  const t = todayISO(), months = []; let [y,m] = [+t.slice(0,4), +t.slice(5,7)];
+  for(let i=0;i<12;i++){ months.unshift(`${y}-${String(m).padStart(2,'0')}`); m--; if(m<1){ m=12; y--; } }
+  const n = months.map(k=>eyes.filter(e=>String(e.data.surgery_date||'').slice(0,7)===k).length), max = Math.max(1, ...n);
+  const W = 520, H = 170, L = 8, B = 26, bw = (W-L*2)/12;
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img" aria-label="Eyes operated per month, last 12 months">
+    ${n.map((v,i)=>{ const h = Math.round(v/max*(H-B-22)), x = L+i*bw+4, yy = H-B-h;
+      return `<rect x="${x}" y="${yy}" width="${bw-8}" height="${Math.max(h, v?2:0)}" rx="3" fill="${i===11?'#C4262E':'#B9BDC2'}"><title>${months[i].slice(5)}/${months[i].slice(0,4)}: ${v} eye(s)</title></rect>
+        ${v?`<text x="${x+(bw-8)/2}" y="${yy-5}" text-anchor="middle" font-size="11" fill="#232427">${v}</text>`:''}
+        <text x="${x+(bw-8)/2}" y="${H-8}" text-anchor="middle" font-size="10.5" fill="#6B6E73">${months[i].slice(5)}${months[i].slice(5)==='01'?'/'+months[i].slice(2,4):''}</text>`; }).join('')}</svg>`;
+}
+async function viewHome(){
+  const scope = homeScope(), site = scope==='all' ? null : siteById(scope);
+  const eyes = S.eyes.filter(e=>e.data && inScope(e.site_id) && patientById(e.patient_id));
+  const pts = S.patients.filter(p=>inScope(p.site_id));
+  const today = todayISO(), d30 = addDays(today, -30), d7 = addDays(today, 7);
+  /* follow-up */
+  const fu = []; eyes.forEach(e=>{ if((e.data.include_flag||'Include')==='Exclude') return; followUps(e).forEach(f=>fu.push({e, f})); });
+  const due = fu.filter(x=>x.f.status==='due'), missed = fu.filter(x=>x.f.status==='overdue');
+  const soon = fu.filter(x=>(x.f.status==='due' || x.f.status==='soon') && x.f.on <= d7).sort((a,b)=>a.f.on.localeCompare(b.f.on));
+  /* data quality (all dates) and outcomes (last 12 months) */
+  const dq = withRep({preset:'all', proc:'all'}, ()=>repQuality());
+  const fix = dq.filter(x=>x.sev==='error').length, check = dq.filter(x=>x.sev==='warn').length;
+  const o12 = withRep({preset:'12m', proc:'all'}, ()=>repSummary(repEyes())), o3 = o12.out.find(x=>x.V.k==='m3');
+  const T = withRep({preset:'all', proc:'all'}, ()=>trendData(repEyes(), {vis:'m3', per:'quarter', split:'none'}));
+  const last8 = {periods: T.periods.slice(-8), groups: T.groups, more: 0};
+  const pend = pts.filter(p=>p.consent_status==='pending').length;
+  const ops30 = eyes.filter(e=>(e.data.surgery_date||'') >= d30).length;
+  const tileL = (href, n, l, sub='', cls='') => `<a class="rtile hl ${cls}" href="${href}"><div class="rn">${n}</div><div class="rl">${l}</div>${sub?`<div class="rs">${sub}</div>`:''}</a>`;
+  /* admin: every hospital at a glance, and the backups */
+  let admin = '';
+  if(isAdmin()){
+    const rows = S.sites.map(s=>{ const es = S.eyes.filter(e=>e.site_id===s.id && e.data), f = es.flatMap(e=>(e.data.include_flag||'Include')==='Exclude'?[]:followUps(e));
+      const q = withRep({preset:'all', proc:'all'}, ()=>{ const o = S.siteFilter; S.siteFilter = s.id; try{ return repQuality().filter(x=>x.sev==='error').length; } finally{ S.siteFilter = o; } });
+      return {s, p: S.patients.filter(p=>p.site_id===s.id).length, e: es.length, ops: es.filter(e=>(e.data.surgery_date||'')>=d30).length,
+              due: f.filter(x=>x.status==='due').length, missed: f.filter(x=>x.status==='overdue').length, q}; });
+    let ab = null, dl = null;
+    try{ const [a1, a2] = await Promise.all([S.sb.rpc('admin_auto_backups'), lastBackup()]); ab = a1.error ? null : (a1.data||[])[0] || null; dl = a2; }catch(_){}
+    const ago = t => { const n = daysSince(t); return n===0 ? 'today' : n===1 ? 'yesterday' : `${n} days ago`; };
+    admin = `<div class="rgrid">
+      <div class="card"><h2>Hospitals</h2><div class="tw"><table class="rep"><thead><tr><th>Hospital</th><th class="num">Patients</th><th class="num">Eyes</th><th class="num">Last 30 days</th><th class="num">Due now</th><th class="num">Missed</th><th class="num">To fix</th></tr></thead><tbody>
+        ${rows.map(r=>`<tr class="click" data-go-site="${r.s.id}"><td><b>${esc(r.s.code)}</b> <span class="muted small">${esc(r.s.name)}</span></td><td class="num">${r.p}</td><td class="num">${r.e}</td><td class="num">${r.ops||''}</td>
+          <td class="num">${r.due?`<span class="b red">${r.due}</span>`:''}</td><td class="num">${r.missed?`<span class="b bad">${r.missed}</span>`:''}</td><td class="num">${r.q?`<span class="b bad">${r.q}</span>`:''}</td></tr>`).join('')}</tbody></table></div>
+        <p class="hint small">Click a hospital to look at it on every page.</p></div>
+      <div class="card"><h2>Backups</h2>
+        <p>Automatic copy (in the database): <b>${ab?`${esc(dtShort(ab.created_at))} · ${ago(ab.created_at)}`:'none yet'}</b></p>
+        <p>Last downloaded backup file: <b>${dl?`${esc(dtShort(dl.at))} · ${ago(dl.at)}`:'never'}</b>${!dl || daysSince(dl.at)>=BACKUP_WARN_DAYS?' <span class="b warn">download one</span>':''}</p>
+        <a class="btn" href="#/admin/backup">Backup &amp; import</a></div></div>`;
+  }
+  return `<div class="head"><div><h1>Home</h1><div class="muted">${esc(site ? site.code+' · '+site.name : 'All hospitals')} · ${dmy(today)}</div></div><span class="sp"></span>
+      <div class="toolbar">${isAdmin()?`<select id="siteFilter"><option value="all">All hospitals</option>${S.sites.map(s=>`<option value="${s.id}" ${S.siteFilter===s.id?'selected':''}>${esc(s.code)} · ${esc(s.name)}</option>`).join('')}</select>`:''}
+      ${isEditor()?`<button class="btn pri" data-act="newpatient">+ New patient</button>`:''}</div></div>
+    <div class="rtiles">
+      ${tileL('#/patients', pts.length, 'Patients', `${eyes.length} eyes`)}
+      ${tileL('#/reports/cases', ops30, 'Eyes operated', 'last 30 days')}
+      ${tileL('#/followup', due.length, 'Follow-up due now', 'record these visits', due.length?'t-red':'')}
+      ${tileL('#/followup', missed.length, 'Missed visits', 'window ended, not recorded', missed.length?'t-bad':'')}
+      ${tileL('#/reports/quality', fix, 'Data to fix', `${check} more to check`, fix?'t-bad':'')}
+      ${tileL('#/patients', pend, 'Consent pending', '', pend?'t-warn':'')}
+    </div>
+    <div class="rgrid">
+      <div class="card"><h2>Next 7 days</h2>
+        ${soon.length?`<div class="tw"><table class="rep"><thead><tr><th>Patient</th><th>Eye</th><th>Visit</th><th>Appointment</th></tr></thead><tbody>
+          ${soon.slice(0,10).map(({e,f})=>{ const p = patientById(e.patient_id); return `<tr><td class="mono"><a href="#/patient/${p.id}">${esc(p.patient_code)}</a></td><td>${esc(e.side||e.data.side)}</td><td>${f.en}</td>
+            <td class="nowrap">${dmy(f.on)} ${daysChip(f.on)}</td></tr>`; }).join('')}</tbody></table></div>
+          ${soon.length>10?`<p class="small"><a href="#/followup">${soon.length-10} more →</a></p>`:''}`
+          :'<div class="empty">No follow-up visit in the next 7 days.</div>'}
+        <p class="small" style="margin-bottom:0"><a href="#/followup">All follow-ups →</a></p></div>
+      <div class="card"><h2>Eyes operated per month</h2>${casesSvg(eyes)}<p class="hint small">Last 12 months · this month in red.</p></div>
+    </div>
+    <div class="rgrid">
+      <div class="card"><h2>Outcomes at 3 months</h2>
+        <div class="kpis3"><div><b>${o3.nse?pct(o3.w50,o3.nse):'–'}</b><span>SE within ±0.50 D</span></div><div><b>${o3.nse?pct(o3.w100,o3.nse):'–'}</b><span>SE within ±1.00 D</span></div>
+          <div><b>${o3.nud?pct(o3.u20,o3.nud):'–'}</b><span>UDVA 20/20 or better</span></div><div><b>${o3.nls?o3.loss2:'–'}</b><span>eyes lost ≥2 lines CDVA</span></div></div>
+        <p class="hint small">${o3.n} eye(s) operated in the last 12 months with the 3-month visit recorded. <a href="#/reports/summary">Full report →</a></p></div>
+      <div class="card"><h2>Trend · SE within ±0.50 D at 3 months</h2>
+        ${last8.periods.length && last8.groups.length ? withRep({}, ()=>{ const o = trF.per; trF.per = 'quarter'; try{ return trendSvg(last8, 'w50', {w:520, h:190, small:true}); } finally{ trF.per = o; } }) : '<div class="empty">Not enough data yet.</div>'}
+        <p class="hint small">By quarter of surgery (last 8). <a href="#/reports/trends">Trends →</a></p></div>
+    </div>
+    ${admin}`;
+}
+document.addEventListener('click', ev => {
+  const r = ev.target.closest && ev.target.closest('[data-go-site]');
+  if(r){ S.siteFilter = r.dataset.goSite; render(); }
+});
+
+/* =====================================================================
+   Help: the user guide inside the app (Thai), one page with a contents list.
+   ===================================================================== */
+const HELP = [
+  ['start', 'เริ่มต้นใช้งาน', `
+    <p>ระบบนี้ใช้บันทึกและติดตามผลการผ่าตัดแก้ไขสายตา (CLEAR, Z-LASIK, PRK) ของแต่ละโรงพยาบาล แล้ววิเคราะห์ผลการรักษาได้ทันทีในเมนู Outcomes Analyzer และ Reports</p>
+    <h4>บทบาทของบัญชี</h4>
+    <table class="hk"><tbody>
+      <tr><th>Admin</th><td>เห็นทุกโรงพยาบาล จัดการบัญชี โรงพยาบาล รายการยากลาง สำรองและกู้คืนข้อมูล เห็นภาพได้ แต่<b>ไม่เห็น HN</b></td></tr>
+      <tr><th>Site editor</th><td>บันทึกและแก้ไขข้อมูลของโรงพยาบาลตัวเอง เห็นและค้นหาด้วย HN ได้</td></tr>
+      <tr><th>Site viewer</th><td>ดูข้อมูล รายงาน และ Analyzer ของโรงพยาบาลตัวเองอย่างเดียว</td></tr></tbody></table>
+    <h4>เมนู</h4>
+    <ul><li><b>Home</b> สิ่งที่ต้องทำวันนี้: นัดที่ถึงกำหนด นัดที่ขาด ข้อมูลที่ต้องแก้ และผลการรักษาโดยรวม</li>
+      <li><b>Patients</b> รายชื่อคนไข้ เพิ่มคนไข้ใหม่ เปิดดูข้อมูลทั้งสองตา</li>
+      <li><b>Follow-up</b> นัดที่ถึงกำหนด นัดใน 14 วันข้างหน้า และนัดที่ขาด</li>
+      <li><b>Outcomes Analyzer</b> กราฟมาตรฐาน 11 รูป, Alpins vector analysis, subgroup และสถิติงานวิจัย</li>
+      <li><b>Reports</b> รายงานสรุป รายรายการ รวมรายการ แนวโน้ม และคุณภาพข้อมูล พิมพ์และส่งออก Excel ได้</li>
+      <li><b>Hospital lists</b> รายชื่อแพทย์ เครื่อง และยาที่โรงพยาบาลใช้</li></ul>
+    <p class="muted">Admin เลือกโรงพยาบาลได้ที่หน้า Home, Patients, Follow-up, Reports หรือ Analyzer ทุกหน้าจะใช้โรงพยาบาลเดียวกัน</p>`],
+  ['patients', 'คนไข้ · HN · consent', `
+    <ul><li>กด <b>+ New patient</b> ระบบตั้งรหัสคนไข้ให้ (เช่น LPH-12) รหัสนี้คือสิ่งเดียวที่ใช้ระบุตัวคนไข้ในรายงานและไฟล์ส่งออก</li>
+      <li><b>HN</b> ถูกเข้ารหัสเก็บไว้ เห็นได้เฉพาะเจ้าหน้าที่ของโรงพยาบาลนั้น ระบบเตือนถ้า HN ซ้ำกับคนไข้อื่น (ไม่สนใจขีดหรือช่องว่าง) ค้นหาคนไข้ด้วย HN ได้ที่ <b>Find by HN</b></li>
+      <li><b>ห้ามใส่ชื่อ-นามสกุลหรือข้อมูลที่ระบุตัวตนได้</b>ในช่องบันทึกใดๆ</li>
+      <li>Consent: เลือกวันที่ให้ consent แล้วสถานะจะเป็น Given อัตโนมัติ คนไข้ที่ถอน consent (Withdrawn) จะไม่ถูกส่งออก</li></ul>`],
+  ['eye', 'บันทึกข้อมูลตา', `
+    <ol><li><b>Pre-op</b> refraction (manifest บังคับ), UDVA/CDVA, K, pachymetry, WTW, IOP ระบบเปลี่ยน cylinder บวกเป็นลบให้ตอนบันทึก ปุ่ม ↑/↓ เพิ่ม-ลดครั้งละ 0.25 D</li>
+      <li><b>Surgery</b> แพทย์และเครื่องเลือกจาก Hospital lists (ลิงก์ <i>Edit list</i> พาไปหน้ารายการของโรงพยาบาลนั้น)</li>
+      <li><b>Treatment</b> ค่าที่ใส่ในเครื่อง, target และ nomogram adjustment ระบบคำนวณ <b>Laser correction</b> ให้เทียบกับ "Total Correction" บนเครื่อง สำหรับ CLEAR มี nomogram ของ Ziemer (CU 2023-02) ช่วยแนะนำค่า</li>
+      <li><b>Residual stromal bed</b> (CLEAR) คำนวณอัตโนมัติ = pachymetry ที่บางที่สุด − cap − lenticule (ดู lenticule thickness จาก treatment report ของ Z8) ถ้าพิมพ์ค่าเองระบบจะใช้ค่าที่พิมพ์ กด <i>calculate automatically</i> เพื่อกลับไปคำนวณ</li>
+      <li><b>Medication</b> เลือกยาจากรายการของโรงพยาบาล แยก pre-op / intra-op / post-op</li>
+      <li><b>Record status</b> Include/Exclude จากการวิเคราะห์ (Exclude ต้องใส่เหตุผล)</li>
+      <li><b>Enhancement / retreatment</b> ถ้ามีการเติมเลเซอร์ตาข้างเดิม เลือก Yes แล้วใส่วันที่ ให้บันทึกในตาเดิม ไม่ต้องสร้างรายการใหม่ ผลการรักษาหลังวันนั้นจะไม่ถูกนับเป็นผลของการผ่าตัดครั้งแรก</li></ol>
+    <h4>Pre-selected study eye</h4>
+    <p>ใช้เฉพาะงานวิจัยที่วิเคราะห์ตาเดียวต่อคนไข้ (Analyzer › Research · 1 eye/patient) ตั้ง Yes ได้<b>ตาเดียวต่อคนไข้</b> และควรเลือกก่อนรู้ผลการรักษา ระบบไม่ยอมให้ทั้งสองตาเป็น Yes ทั้งในฟอร์ม การนำเข้า Excel และการกู้คืน ถ้าไม่ได้ทำวิจัยปล่อยว่างได้</p>`],
+  ['followup', 'Follow-up · วันนัด · ช่วงวัน', `
+    <p>นัดมาตรฐาน: 1 Day, 1 Week, 1 Month, 3 Months, 6 Months, 12 Months นับจากวันผ่าตัด (นับเป็นวันตามปฏิทิน)</p>
+    <ul><li><b>Appointment</b> = วันผ่าตัด + จำนวนวันของนัด (1 Week = วันที่ 7) ป้ายบอกว่าอีกกี่วัน (Today, Tomorrow, in 3 days, 2 days ago)</li>
+      <li><b>Window</b> (บรรทัดสีเทา) = ช่วงที่ visit ยังถูกนับใน Analyzer: วันนัด ±25% (อย่างน้อย ±2 วัน) เช่น 1 Week = วันที่ 5–9 ถ้ามาเกินช่วงยังบันทึกได้ แต่ Analyzer จะไม่นับ และ Data quality จะแจ้ง</li>
+      <li>สถานะ: <b>Due now</b> อยู่ในช่วงวัน · <b>Soon</b> ภายใน 14 วัน · <b>Missed</b> พ้นช่วงแล้วยังไม่บันทึก</li>
+      <li>คนไข้ไม่มาตามนัด กด <b>Did not attend</b> นัดนั้นจะไม่ค้างในรายการ (กด Undo ได้) ถ้าคนไข้มาทีหลังก็บันทึกได้ตามปกติ</li>
+      <li>กด Add/Edit ที่นัดไหน ระบบจะไปที่คอลัมน์ของนัดนั้น บันทึกทุกนัดของตาเดียวกันได้ในหน้าเดียว</li></ul>`],
+  ['lists', 'Hospital lists · รายการยากลาง', `
+    <ul><li>แต่ละโรงพยาบาลตั้งรายชื่อ<b>แพทย์</b>และ<b>เครื่อง</b> (แพทย์ผูกกับเครื่องได้) แก้ชื่อแล้วข้อมูลที่บันทึกไว้เปลี่ยนตามทั้งหมด ชื่อเก่าที่ไม่อยู่ในรายการแทนที่ทีเดียวได้ด้วย <i>Replace in records</i></li>
+      <li><b>ยา</b>: admin ดูแลรายการยากลาง (Shared medication list) ตามไฟล์ Drug Master นำเข้า/ส่งออก Excel ได้ แต่ละโรงพยาบาลติ๊กเลือกยาที่ใช้ ถ้าไม่มีในรายการกลาง เพิ่มเองได้ และ admin กด <i>Add to shared list</i> ย้ายเข้ารายการกลางได้</li>
+      <li>ยา แพทย์ หรือเครื่องที่มีข้อมูลใช้อยู่ ลบไม่ได้ ให้ตั้งเป็น inactive แทน</li></ul>`],
+  ['reports', 'Reports', `
+    <ul><li><b>Summary</b> จำนวนเคส การมาตามนัด ผลการรักษาแต่ละนัด สรุปรายแพทย์ และภาวะแทรกซ้อน</li>
+      <li><b>Case list</b> ตาละหนึ่งแถว เลือกนัดที่ใช้ดูผลได้ (หรือ Latest visit)</li>
+      <li><b>Grouped</b> สรุปตามกลุ่ม: แพทย์ การผ่าตัด เดือน/ไตรมาส/ปี โรงพยาบาล เครื่อง อายุ เพศ ช่วงสายตา</li>
+      <li><b>Trends</b> แนวโน้มผลการรักษาตามช่วงเวลาที่ผ่าตัด (เดือน/ไตรมาส/ปี) แยกเส้นตามแพทย์ การผ่าตัด หรือโรงพยาบาลได้ ใช้ดูผลหลังปรับ nomogram</li>
+      <li><b>Data quality</b> รายการที่ต้องแก้ (Fix) ต้องตรวจ (Check) และข้อมูลประกอบ (Info) กด Open ไปที่หน้าที่ต้องแก้</li></ul>
+    <p>ทุกรายงานไม่นับตาที่ Exclude และ visit หลัง enhancement ปุ่ม <b>Print / PDF</b> เปิดแท็บตัวอย่างก่อนพิมพ์ (หัวตารางซ้ำทุกหน้า) ปุ่ม <b>Export Excel</b> ได้ไฟล์ทุกตาราง (ไม่มี HN) ในหน้าคนไข้มีปุ่ม <b>Print report</b> สำหรับรายงานของคนไข้คนนั้นทั้งสองตา</p>`],
+  ['analyzer', 'Outcomes Analyzer', `
+    <ul><li>วิเคราะห์ข้อมูลในระบบแบบ live เลือกนัด (Analysis visit) และ filter ได้ทางซ้าย ตัวเลขด้านบนเปลี่ยนตาม</li>
+      <li><b>All eyes</b> = clinical audit · <b>Research · 1 eye/patient</b> = เลือกตาเดียวต่อคนไข้ (ตาม study eye หรือสุ่มแบบคงที่)</li>
+      <li>คลิกแท่งกราฟเพื่อดูรายชื่อตา กดแก้ไขจาก Analyzer จะเปิดฟอร์มในระบบ</li>
+      <li><b>Data source</b> เปิดไฟล์ Excel จากแหล่งอื่นมาวิเคราะห์ในแท็บนั้นเท่านั้น <b>ไม่บันทึกเข้าระบบ</b> กด <i>Analyse Registry data</i> เพื่อกลับ</li>
+      <li><b>Print / PDF</b> เลือกหัวข้อที่จะพิมพ์ และกระดาษแนวตั้ง (กราฟ 2 รูปต่อหน้า) หรือแนวนอน</li></ul>`],
+  ['backup', 'สำรองข้อมูล (admin)', `
+    <ul><li><b>สำรองอัตโนมัติ</b>: ทุกวันระบบเก็บสำเนาข้อมูลทั้งหมดไว้ในฐานข้อมูล (ตอนกลางคืนถ้าเปิด pg_cron และทุกครั้งที่มีคนเข้าระบบครั้งแรกของวัน) เก็บไว้ 14 ชุดล่าสุด ใช้ย้อนกลับเมื่อนำเข้าผิดหรือลบผิด ดาวน์โหลดหรือกู้คืนได้ที่ Admin › Backup &amp; import</li>
+      <li><b>ดาวน์โหลด backup</b> อย่างน้อยสัปดาห์ละครั้งและเก็บไว้นอกระบบ เพราะสำเนาอัตโนมัติอยู่ใน Supabase project เดียวกัน ไฟล์มีข้อมูลทางคลินิก ต้องเก็บในที่ปลอดภัย HN ในไฟล์ถูกเข้ารหัส</li>
+      <li><b>กู้คืน</b>: ดูสิ่งที่จะเปลี่ยนก่อนทุกครั้ง ระบบดาวน์โหลด backup ของข้อมูลปัจจุบันให้ก่อน และทำทั้งหมดในขั้นตอนเดียว</li>
+      <li><b>นำเข้า Excel</b> รูปแบบ Analyzer: เพิ่มและอัปเดตข้อมูล ค่าว่างในไฟล์ไม่ลบค่าที่มีอยู่</li>
+      <li>ภาพและเอกสารไม่อยู่ใน backup</li></ul>`],
+  ['security', 'ความปลอดภัย', `
+    <ul><li>ระบบออกจากระบบอัตโนมัติเมื่อไม่ได้ใช้งาน (admin ตั้งเวลาได้ ค่าเริ่มต้น 30 นาที) จะมีกล่องเตือน 1 นาทีก่อน</li>
+      <li>เปลี่ยนรหัสผ่านได้ที่ Account ลืมรหัสผ่านกด <i>Forgot password?</i> ที่หน้า Sign in</li>
+      <li>ไฟล์ที่อัปโหลดต้องไม่มีชื่อคนไข้ ระบบตรวจและให้ครอปส่วนที่มีข้อมูลระบุตัวตนออกก่อน</li>
+      <li>ทุกการแก้ไขถูกบันทึกใน Audit log (admin ดูได้)</li></ul>`],
+  ['faq', 'คำถามที่พบบ่อย', `
+    <dl class="faq">
+      <dt>ทำไม visit ที่บันทึกแล้วไม่ถูกนับใน Analyzer?</dt><dd>มาไม่อยู่ในช่วงวัน (window) ของนัดนั้น หรือเป็น visit หลังวัน enhancement หรือตาถูกตั้งเป็น Exclude ดูที่ Reports › Data quality</dd>
+      <dt>ข้อมูลในหน้าต่างๆ ไม่ตรงกับที่เห็นเมื่อครู่</dt><dd>ตรวจว่าเลือกโรงพยาบาลเดียวกันไหม (admin) และกด Ctrl+F5 หลังมีการอัปเดตระบบ</dd>
+      <dt>แก้ชื่อแพทย์แล้วข้อมูลเก่าขึ้นว่า "not in the list"</dt><dd>ไปที่ Hospital lists › Replace in records แล้วเลือกชื่อใหม่ ระบบแทนที่ทุกรายการให้</dd>
+      <dt>เปอร์เซ็นต์ในรายงานกับใน Analyzer ต่างกันเล็กน้อย</dt><dd>Reports นับทุกตาที่มีนัดนั้นในช่วงวันผ่าตัดที่เลือก Analyzer ใช้ filter และ visit window ของตัวเอง ตั้งให้ตรงกันแล้วผลจะเท่ากัน</dd>
+      <dt>หลังปิดหน้าต่างพิมพ์มีเส้นค้างที่ขอบบน</dt><dd>เป็นการวาดหน้าจอของ Chrome ย่อแล้วขยายหน้าต่างจะหาย ถ้าเกิดบ่อยปิด Use graphics acceleration ใน chrome://settings/system</dd>
+    </dl>`]
+];
+function viewHelp(sec){
+  return `<div class="head"><div><h1>Help</h1><div class="muted">คู่มือการใช้งาน Ziemer Clinical Data</div></div></div>
+    <div class="helpwrap"><nav class="helptoc card">${HELP.map(([k,t])=>`<a href="#/help/${k}" class="${sec===k?'on':''}">${esc(t)}</a>`).join('')}</nav>
+      <div class="helpbody">${HELP.map(([k,t,h])=>`<section class="card help" id="h_${k}"><h2>${esc(t)}</h2>${h}</section>`).join('')}</div></div>`;
+}
 /* =====================================================================
    Wiring + boot
    ===================================================================== */
