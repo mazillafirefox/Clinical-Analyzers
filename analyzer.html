@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Outcomes Analyzer · Ziemer</title>
+<meta name="format-detection" content="telephone=no, email=no, address=no, date=no">
 <link rel="stylesheet" href="vendor/fonts/noto-sans-thai.css">
 <link rel="icon" href="favicon.ico" sizes="any">
 <script src="vendor/xlsx.full.min.js"></script>
@@ -545,7 +546,35 @@ html.embed .ro .bench{font-family:var(--sans);font-size:11px;color:var(--muted)}
 html.embed .ro.good .val{color:var(--ok)} html.embed .ro.warn .val{color:var(--amber)} html.embed .ro.bad .val{color:#B42318}
 html.embed .ro .ticks{display:none}
 /* filter column */
-html.embed .shell{grid-template-columns:260px 1fr}
+@media(min-width:921px){ html.embed .shell{grid-template-columns:260px 1fr} }
+/* phone / small tablet: one column; filters fold away behind a button; bars scroll sideways */
+html.embed #sideToggle{display:none}
+@media(max-width:920px){
+  html.embed .rail-top{flex-wrap:wrap;gap:8px;padding:8px 12px}
+  html.embed .filechip{max-width:100%;flex:1 1 100%}
+  html.embed .rail-actions{margin-left:0;flex-wrap:nowrap;overflow-x:auto;max-width:100%;padding-bottom:2px;-webkit-overflow-scrolling:touch}
+  html.embed .rail-actions .btn{flex:0 0 auto;white-space:nowrap}
+  html.embed .readout{padding:10px 12px 2px;gap:8px}
+  html.embed .ro{min-width:140px;padding:8px 10px}
+  html.embed .ro .val{font-size:19px}
+  html.embed #sideToggle{display:flex;align-items:center;gap:8px;width:calc(100% - 24px);margin:10px 12px 0;padding:10px 12px;border:1px solid #CFD1D4;border-radius:8px;background:#fff;font:inherit;font-size:14px;text-align:left}
+  html.embed #sideToggle b{font-weight:600} html.embed #sideToggle span{color:var(--muted);font-size:12.5px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  html.embed .side{display:none;position:static;min-height:0;border:1px solid var(--rule);border-radius:10px;margin:8px 12px 0;padding:12px}
+  html.embed body.side-open .side{display:block}
+  html.embed .main{padding:12px 12px 60px}
+  html.embed .tabs{display:flex;flex-wrap:nowrap;overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch}
+  html.embed .tab{flex:0 0 auto;white-space:nowrap}
+  html.embed .grid{grid-template-columns:1fr;gap:12px}
+  html.embed .card > header{flex-wrap:wrap}
+  html.embed .card .acts{opacity:1}
+  html.embed .card .note{font-size:12.5px}
+  html.embed .tablewrap{max-height:none}
+  html.embed .drawer{width:100%;max-width:100%}
+  html.embed .overlay{padding:8px} html.embed .modal{max-height:96vh}
+  html.embed .up-body{padding:0 12px} html.embed .up-head{padding:16px 12px 0}
+  html.embed .fgrid{grid-template-columns:1fr 1fr}
+}
+@media(max-width:480px){ html.embed .fgrid{grid-template-columns:1fr} }
 html.embed .side{background:#fff;border-right:1px solid var(--rule)}
 html.embed .side h3,html.embed .fsec{font-family:var(--sans);font-size:11.5px;letter-spacing:.06em;color:var(--muted);font-weight:700}
 html.embed select,html.embed input[type=text],html.embed input[type=search],html.embed input[type=number],html.embed input[type=date],html.embed .ff input,html.embed .ff select{
@@ -5813,6 +5842,21 @@ document.addEventListener('click', ev => {
 document.addEventListener('click', ev => {         /* the sample dataset is a file too, not the Registry */
   if(ev.target.id==='btnDemo2') state.dataSource = 'file';
 }, true);
+
+/* phone: the filter column folds away behind one button that says what is chosen */
+function sideToggleText(){
+  const V = VISITS.find(v=>v.k===state.visit) || {en:''};
+  const chips = [...document.querySelectorAll('#activeFilters .chipf')].map(x=>x.firstChild.textContent.trim());
+  return `<b>Visit & filters</b><span>${esc(V.en)}${chips.length?' · '+chips.map(esc).join(' · '):' · no filters'}</span><i aria-hidden="true">${document.body.classList.contains('side-open')?'▴':'▾'}</i>`;
+}
+(function(){
+  const shell = document.querySelector('#screen-analysis .shell'); if(!shell) return;
+  const b = document.createElement('button'); b.id = 'sideToggle'; b.type = 'button'; b.setAttribute('aria-expanded', 'false');
+  shell.parentNode.insertBefore(b, shell);
+  b.onclick = () => { const on = document.body.classList.toggle('side-open'); b.setAttribute('aria-expanded', on); b.innerHTML = sideToggleText(); };
+  const _r = render; render = function(){ const r = _r.apply(this, arguments); b.innerHTML = sideToggleText(); return r; };
+  b.innerHTML = sideToggleText();
+})();
 
 if(EMBED){
   document.documentElement.classList.add('embed');
