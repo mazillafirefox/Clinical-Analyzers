@@ -4813,9 +4813,8 @@ function repaintAfterPrint(){
 }
 window.addEventListener('beforeprint', ()=>{ if(!printing) preparePrint(); });
 window.addEventListener('afterprint', endPrint);
-/* Print in a separate tab: Chrome's print dialog then never covers this page, so nothing is left behind
-   on it (Chrome can leave traces of the dialog on the menu bar). The tab closes itself after printing
-   or Cancel. If pop-ups are blocked, print here as before. */
+/* Print preview in a separate tab: the report as it will print, with Print / Save as PDF and Close buttons.
+   Nothing prints by itself and the tab stays open until closed. If pop-ups are blocked, print here. */
 function printNow(){
   endPrint();
   const L = printLayout(); if(!L){ window.print(); return; }
@@ -4836,15 +4835,10 @@ function printNow(){
         @page{size:A4 ${L.landscape?'landscape':'portrait'};margin:11mm 10mm 13mm;
           @bottom-left{content:"${foot}";font-size:7pt;color:#555} @bottom-right{content:"Page " counter(page) " of " counter(pages);font-size:7pt;color:#555} } }
     </style></head>
-    <body class="printing"><div class="pbar"><b>${esc(L.title)}</b><span class="sp"></span><button onclick="window.print()">Print / Save as PDF</button><button onclick="window.close()">Close</button></div>
+    <body class="printing"><div class="pbar"><b>${esc(L.title)}</b><span class="sp"></span><span style="opacity:.8;font-size:12.5px">Preview · A4 ${L.landscape?'landscape':'portrait'}</span><button id="pbPrint" onclick="window.print()">Print / Save as PDF</button><button onclick="window.close()">Close</button></div>
     <div id="printRoot">${L.html}</div></body></html>`);
   w.document.close();
-  let done = false;
-  const go = () => { if(done) return; done = true; w.__printAsked = true; w.focus(); w.print(); };
-  w.addEventListener('afterprint', () => setTimeout(()=>{ try{ w.close(); }catch(_){} }, 100));
-  /* wait for the font so the layout is final, then open the dialog */
-  (w.document.fonts && w.document.fonts.ready ? w.document.fonts.ready : Promise.resolve()).then(()=>setTimeout(go, 150));
-  setTimeout(go, 2500);
+  w.focus();
 }
 
 /* ---------------- report layouts ---------------- */
