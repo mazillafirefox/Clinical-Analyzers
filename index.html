@@ -282,39 +282,40 @@ table.rep .bar{display:block;height:9px;border-radius:4px;background:#B9BDC2;min
   body.printing>*:not(#printRoot){display:none!important}
   html,body.printing,body.printing main{background:#fff!important}
   body.printing #printRoot{display:block}
-  #printRoot{font-family:var(--sans);font-size:8.6pt;line-height:1.35;color:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  #printRoot .ph{display:flex;align-items:flex-end;gap:14px;border-bottom:1.5pt solid #000;padding-bottom:6px;margin-bottom:8px}
-  #printRoot .ph img{height:22px} #printRoot .ph h1{font-size:14pt;margin:0;line-height:1.1} #printRoot .ph .sp{flex:1}
-  #printRoot .ph .meta{text-align:right;font-size:8pt;color:#333}
-  #printRoot .scope{font-size:8.5pt;color:#333;margin:0 0 8px}
-  #printRoot h2{font-size:10.5pt;margin:12px 0 4px;break-after:avoid;page-break-after:avoid;font-family:var(--cond);text-transform:uppercase;letter-spacing:.04em}
-  #printRoot h3{font-size:9pt;margin:8px 0 3px;break-after:avoid}
-  #printRoot table{width:100%;border-collapse:collapse;margin:0 0 6px}
-  #printRoot thead{display:table-header-group} #printRoot tfoot{display:table-footer-group}
-  #printRoot tr{break-inside:avoid;page-break-inside:avoid}
-  #printRoot th{background:#E9EAEC;font-weight:600;text-align:left;border-bottom:.8pt solid #000;font-size:7.8pt;vertical-align:bottom;
-    text-transform:none;letter-spacing:0;font-family:var(--sans);color:#000;position:static}
-  #printRoot th,#printRoot td{padding:2.5px 4px;border-bottom:.4pt solid #BBB;vertical-align:top;overflow-wrap:normal;word-break:normal}
-  #printRoot td{white-space:nowrap} #printRoot td.w,#printRoot table.pkv td{white-space:normal}
-  #printRoot td.n,#printRoot th.n{text-align:right;white-space:nowrap}
-  #printRoot tr.gh th{background:#D9DBDE;text-align:center;border-bottom:.4pt solid #888}
-  #printRoot tr.gh th:empty{background:#E9EAEC}
-  #printRoot tr.tot td{border-top:1pt solid #000;font-weight:700}
-  #printRoot tr.exc td{color:#666}
-  #printRoot .keep{break-inside:avoid;page-break-inside:avoid}
-  #printRoot .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:4px 10px;margin:0 0 6px}
-  #printRoot .kpis div{border:.5pt solid #999;padding:4px 6px} #printRoot .kpis b{font-size:12pt;display:block}
-  #printRoot .two{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
-  #printRoot .muted{color:#555} #printRoot .red{color:#B00;font-weight:700}
-  #printRoot .note{font-size:7.5pt;color:#444;margin:2px 0 6px}
-  #printRoot table.pkv th{width:30%;background:#F3F4F5;font-weight:500;border-bottom:.4pt solid #BBB;font-size:8.3pt;vertical-align:top}
-  #printRoot table.pkv td{width:35%}
-  #printRoot table.phd th{width:15%} #printRoot table.phd td{width:35%}
-  #printRoot table.rxt td.eye{border-right:.4pt solid #BBB;vertical-align:top;background:#F7F7F8}
-  #printRoot table.rxt tr.last td{border-bottom:.8pt solid #666} #printRoot table.rxt tr.pre td{background:#F7F7F8}
-  #printRoot .sign{margin-top:22px;display:grid;grid-template-columns:1fr 1fr;gap:30px;font-size:8.5pt}
-  #printRoot .sign div{border-top:.6pt solid #000;padding-top:3px}
 }
+/* print layout (shown only while printing, or in the print tab) */
+#printRoot{font-family:var(--sans);font-size:8.6pt;line-height:1.35;color:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#printRoot .ph{display:flex;align-items:flex-end;gap:14px;border-bottom:1.5pt solid #000;padding-bottom:6px;margin-bottom:8px}
+#printRoot .ph img{height:22px} #printRoot .ph h1{font-size:14pt;margin:0;line-height:1.1} #printRoot .ph .sp{flex:1}
+#printRoot .ph .meta{text-align:right;font-size:8pt;color:#333}
+#printRoot .scope{font-size:8.5pt;color:#333;margin:0 0 8px}
+#printRoot h2{font-size:10.5pt;margin:12px 0 4px;break-after:avoid;page-break-after:avoid;font-family:var(--cond);text-transform:uppercase;letter-spacing:.04em}
+#printRoot h3{font-size:9pt;margin:8px 0 3px;break-after:avoid}
+#printRoot table{width:100%;border-collapse:collapse;margin:0 0 6px}
+#printRoot thead{display:table-header-group} #printRoot tfoot{display:table-footer-group}
+#printRoot tr{break-inside:avoid;page-break-inside:avoid}
+#printRoot th{background:#E9EAEC;font-weight:600;text-align:left;border-bottom:.8pt solid #000;font-size:7.8pt;vertical-align:bottom;
+  text-transform:none;letter-spacing:0;font-family:var(--sans);color:#000;position:static}
+#printRoot th,#printRoot td{padding:2.5px 4px;border-bottom:.4pt solid #BBB;vertical-align:top;overflow-wrap:normal;word-break:normal}
+#printRoot td{white-space:nowrap} #printRoot td.w,#printRoot table.pkv td{white-space:normal}
+#printRoot td.n,#printRoot th.n{text-align:right;white-space:nowrap}
+#printRoot tr.gh th{background:#D9DBDE;text-align:center;border-bottom:.4pt solid #888}
+#printRoot tr.gh th:empty{background:#E9EAEC}
+#printRoot tr.tot td{border-top:1pt solid #000;font-weight:700}
+#printRoot tr.exc td{color:#666}
+#printRoot .keep{break-inside:avoid;page-break-inside:avoid}
+#printRoot .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:4px 10px;margin:0 0 6px}
+#printRoot .kpis div{border:.5pt solid #999;padding:4px 6px} #printRoot .kpis b{font-size:12pt;display:block}
+#printRoot .two{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+#printRoot .muted{color:#555} #printRoot .red{color:#B00;font-weight:700}
+#printRoot .note{font-size:7.5pt;color:#444;margin:2px 0 6px}
+#printRoot table.pkv th{width:30%;background:#F3F4F5;font-weight:500;border-bottom:.4pt solid #BBB;font-size:8.3pt;vertical-align:top}
+#printRoot table.pkv td{width:35%}
+#printRoot table.phd th{width:15%} #printRoot table.phd td{width:35%}
+#printRoot table.rxt td.eye{border-right:.4pt solid #BBB;vertical-align:top;background:#F7F7F8}
+#printRoot table.rxt tr.last td{border-bottom:.8pt solid #666} #printRoot table.rxt tr.pre td{background:#F7F7F8}
+#printRoot .sign{margin-top:22px;display:grid;grid-template-columns:1fr 1fr;gap:30px;font-size:8.5pt}
+#printRoot .sign div{border-top:.6pt solid #000;padding-top:3px}
 .qitem{border:1px solid var(--rule);border-radius:9px;padding:10px 12px;margin-bottom:10px}
 .qitem.done{border-color:#C5E3CF;background:#F7FBF8}
 .prog{height:6px;background:#EEF0F2;border-radius:99px;overflow:hidden}
@@ -4812,7 +4813,39 @@ function repaintAfterPrint(){
 }
 window.addEventListener('beforeprint', ()=>{ if(!printing) preparePrint(); });
 window.addEventListener('afterprint', endPrint);
-function printNow(){ endPrint(); if(preparePrint()) window.print(); else window.print(); }
+/* Print in a separate tab: Chrome's print dialog then never covers this page, so nothing is left behind
+   on it (Chrome can leave traces of the dialog on the menu bar). The tab closes itself after printing
+   or Cancel. If pop-ups are blocked, print here as before. */
+function printNow(){
+  endPrint();
+  const L = printLayout(); if(!L){ window.print(); return; }
+  const w = window.open('', '_blank');
+  if(!w){ if(preparePrint()) window.print(); return; }
+  const css = [...document.querySelectorAll('style')].map(x=>x.textContent).join('\n');
+  const title = L.title.replace(/\s+/g,'_') + '_' + todayISO();
+  const foot = (L.title + ' · ' + dmy(todayISO())).replace(/["\\]/g,'');
+  w.document.open();
+  w.document.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><base href="${esc(location.href.split('#')[0])}">
+    <title>${esc(title)}</title><link rel="stylesheet" href="vendor/fonts/noto-sans-thai.css"><style>${css}</style>
+    <style>
+      body{background:#E6E7E9;margin:0} #printRoot{display:block!important}
+      @media screen{ #printRoot{background:#fff;width:${L.landscape?'277mm':'190mm'};margin:16px auto;padding:12mm 10mm;box-shadow:0 1px 6px rgba(0,0,0,.25)}
+        .pbar{position:sticky;top:0;background:#4D4F53;color:#fff;padding:8px 16px;display:flex;gap:10px;align-items:center;font-family:sans-serif;font-size:14px}
+        .pbar button{font:inherit;padding:5px 14px;border-radius:6px;border:1px solid #fff;background:#fff;color:#232427;cursor:pointer} .pbar .sp{flex:1} }
+      @media print{ .pbar{display:none} body{background:#fff} #printRoot{display:block!important}
+        @page{size:A4 ${L.landscape?'landscape':'portrait'};margin:11mm 10mm 13mm;
+          @bottom-left{content:"${foot}";font-size:7pt;color:#555} @bottom-right{content:"Page " counter(page) " of " counter(pages);font-size:7pt;color:#555} } }
+    </style></head>
+    <body class="printing"><div class="pbar"><b>${esc(L.title)}</b><span class="sp"></span><button onclick="window.print()">Print / Save as PDF</button><button onclick="window.close()">Close</button></div>
+    <div id="printRoot">${L.html}</div></body></html>`);
+  w.document.close();
+  let done = false;
+  const go = () => { if(done) return; done = true; w.__printAsked = true; w.focus(); w.print(); };
+  w.addEventListener('afterprint', () => setTimeout(()=>{ try{ w.close(); }catch(_){} }, 100));
+  /* wait for the font so the layout is final, then open the dialog */
+  (w.document.fonts && w.document.fonts.ready ? w.document.fonts.ready : Promise.resolve()).then(()=>setTimeout(go, 150));
+  setTimeout(go, 2500);
+}
 
 /* ---------------- report layouts ---------------- */
 const scopeLine = () => esc(repScopeText());
