@@ -40,6 +40,11 @@ a{color:var(--red)}
   background:rgba(255,255,255,.14);color:#fff}
 .top .btnx{background:transparent;border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:6px;padding:5px 10px;cursor:pointer}
 .top .btnx:hover{background:rgba(255,255,255,.1)}
+/* narrower screens (tablet, phone): the menu scrolls inside the bar instead of widening the page */
+@media(max-width:1200px){ .top{gap:10px;padding:0 12px} .top .app{display:none} .nav{margin-left:4px} .nav a{padding:8px 9px} }
+@media(max-width:1000px){ .top .who{display:none} .nav{flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none;white-space:nowrap} .nav::-webkit-scrollbar{display:none}
+  .top .sp{display:none} }
+@media(max-width:600px){ .head>*{min-width:0;max-width:100%} .seg{max-width:100%;min-width:0;overflow-x:auto;flex:0 1 auto} .seg button,.seg a{flex:0 0 auto} .nomo{overflow-x:auto} .top img{height:24px} .top .btnx{padding:4px 8px;font-size:12px} main{padding-left:12px;padding-right:12px} }
 
 main{max-width:1240px;margin:0 auto;padding:22px 20px 80px}
 h1{font-family:var(--cond);font-size:22px;letter-spacing:.02em;margin:0 0 4px}
@@ -269,7 +274,7 @@ table.fu tfoot td{border-bottom:none;text-align:center}
 .rtiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 14px}
 .rtile{background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:12px 14px}
 .rtile .rn{font-size:26px;font-weight:700;line-height:1.1} .rtile .rl{font-size:12.5px;font-weight:600;margin-top:2px} .rtile .rs{font-size:11.5px;color:var(--muted);margin-top:2px}
-.rgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:14px} .rgrid>.card{margin:0 0 14px}
+.rgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:14px} .rgrid>.card{margin:0 0 14px;min-width:0}
 table.rep td.barc{width:30%}
 table.rep tr.grp th{text-align:center;border-bottom:1px solid var(--rule);padding-bottom:2px} table.rep tr.grp th:not(:empty){background:#F1F2F3}
 table.rep tr.exc td{color:var(--muted);background:#F7F7F8} table.rep tr.tot td{border-top:2px solid var(--graphite);background:#FAFAFB}
@@ -4411,7 +4416,8 @@ function repRange(){
   if(repF.preset==='custom') return [repF.from||'', repF.to||''];
   return ['', ''];
 }
-function repSite(){ return isAdmin() ? (repF.site || (S.siteFilter!=='all' && S.siteFilter) || 'all') : S.profile.site_id; }
+/* the same hospital as Patients, Follow-up and the Outcomes Analyzer */
+function repSite(){ return isAdmin() ? (S.siteFilter || 'all') : S.profile.site_id; }
 /* eyes in scope: hospital + surgery period + procedure */
 function repEyes(){
   const site = repSite(), [from, to] = repRange();
@@ -4735,7 +4741,7 @@ async function repExport(){
 
 document.addEventListener('change', ev => {
   const t = ev.target; if(!t || !t.id) return;
-  if(t.id==='repSite'){ repF.site = t.value; render(); }
+  if(t.id==='repSite'){ S.siteFilter = t.value; render(); }
   else if(t.id==='repPreset'){ repF.preset = t.value; if(t.value==='custom' && !repF.from){ const [f,to] = [addDays(todayISO(),-365), todayISO()]; repF.from=f; repF.to=to; } render(); }
   else if(t.id==='repFrom'){ repF.from = t.value; render(); }
   else if(t.id==='repTo'){ repF.to = t.value; render(); }
