@@ -4797,11 +4797,18 @@ function endPrint(){
   document.title = printing.title; printing = false;
   repaintAfterPrint();
 }
-/* Chrome can leave traces of the print dialog on the sticky menu bar: force a full repaint */
+/* Chrome can leave traces of the print dialog on the sticky menu bar (its layer is not repainted when the
+   dialog closes). Replace the bar with a fresh copy, a few times while the dialog fades out, and once more
+   on the next focus / mouse move, so it is painted from scratch. Links in the bar use delegated handlers. */
+function freshTopBar(){
+  const h = document.querySelector('header.top'); if(!h) return;
+  const c = h.cloneNode(true); c.style.position = 'relative'; h.replaceWith(c);
+  requestAnimationFrame(()=>{ c.style.position = ''; });
+}
 function repaintAfterPrint(){
-  const go = () => { const h = $('header.top'); document.documentElement.style.transform = 'translateZ(0)'; if(h) h.style.willChange = 'transform';
-    requestAnimationFrame(()=>{ document.documentElement.style.transform = ''; if(h) h.style.willChange = ''; window.scrollBy(0, 1); window.scrollBy(0, -1); }); };
-  requestAnimationFrame(go); setTimeout(go, 250);
+  [0, 120, 400, 900, 1600].forEach(t=>setTimeout(freshTopBar, t));
+  const once = () => { freshTopBar(); window.removeEventListener('focus', once); document.removeEventListener('mousemove', once); };
+  window.addEventListener('focus', once); document.addEventListener('mousemove', once);
 }
 window.addEventListener('beforeprint', ()=>{ if(!printing) preparePrint(); });
 window.addEventListener('afterprint', endPrint);
