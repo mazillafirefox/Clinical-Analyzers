@@ -84,6 +84,8 @@ td.num{font-family:var(--mono);text-align:right;white-space:nowrap}
 .b.ok{background:var(--ok-lt);color:var(--ok)} .b.warn{background:var(--warn-lt);color:var(--warn)}
 .b.bad{background:var(--bad-lt);color:var(--bad)} .b.n{background:#EEF0F2;color:var(--graphite)}
 .b.red{background:var(--red-lt);color:var(--red-dk)}
+#set_meds,#set_surgeons{scroll-margin-top:72px}
+.sewarn{color:var(--warn);font-weight:600}
 td.appt{white-space:nowrap} td.appt .ad{font-weight:600} td.appt .dchip{margin-left:4px} td.appt .win{font-size:11px;color:#9A9DA2;margin-top:2px}
 .banner{border-radius:9px;padding:10px 14px;margin:0 0 14px;font-size:13.5px;border:1px solid}
 .banner.info{background:#F1F5FB;border-color:#D5E1F2}
@@ -262,6 +264,15 @@ table.fu tfoot td{border-bottom:none;text-align:center}
 .seg{display:flex;border:1px solid #CFD1D4;border-radius:7px;overflow:hidden}
 .seg button{flex:1;border:none;background:#fff;padding:7px 12px;cursor:pointer;white-space:nowrap}
 .seg button.on{background:var(--graphite);color:#fff}
+.seg a{flex:1;padding:7px 14px;white-space:nowrap;color:var(--ink);text-decoration:none;background:#fff} .seg a.on{background:var(--graphite);color:#fff}
+.repbar{margin:0 0 14px;flex-wrap:wrap}
+.rtiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 14px}
+.rtile{background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:12px 14px}
+.rtile .rn{font-size:26px;font-weight:700;line-height:1.1} .rtile .rl{font-size:12.5px;font-weight:600;margin-top:2px} .rtile .rs{font-size:11.5px;color:var(--muted);margin-top:2px}
+.rgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:14px} .rgrid>.card{margin:0 0 14px}
+table.rep td.barc{width:30%} table.rep .bar{display:block;height:9px;border-radius:4px;background:#B9BDC2;min-width:2px}
+@media (max-width:700px){ .rgrid{grid-template-columns:1fr} }
+@media print{ header.top,.noprint,.actions{display:none!important} body,main{background:#fff} .card{break-inside:avoid;box-shadow:none} .rgrid{grid-template-columns:1fr 1fr} a{color:inherit;text-decoration:none} }
 .qitem{border:1px solid var(--rule);border-radius:9px;padding:10px 12px;margin-bottom:10px}
 .qitem.done{border-color:#C5E3CF;background:#F7FBF8}
 .prog{height:6px;background:#EEF0F2;border-radius:99px;overflow:hidden}
@@ -712,7 +723,14 @@ const STATUS_BADGE = {done:'<span class="b ok">Done</span>', due:'<span class="b
    ===================================================================== */
 const root = () => $('#root');
 function route(){ return (location.hash||'#/').slice(1).split('/').filter(Boolean); }
-window.addEventListener('hashchange', ()=>render());
+/* Hospital lists opened from an eye form: remember the way back */
+let setupReturn = null;
+window.addEventListener('hashchange', ev=>{
+  const from = (ev.oldURL||'').split('#')[1]||'', to = (location.hash||'').slice(1);
+  if(to.startsWith('/setup') && /^\/(eye|visit)\//.test(from)) setupReturn = '#'+from;
+  else if(!to.startsWith('/setup')) setupReturn = null;
+  render();
+});
 
 async function render(){
   closeViewerIfRouteChanged();
@@ -729,6 +747,7 @@ async function render(){
     else if(a==='visit') body = viewVisitForm(b, c);
     else if(a==='followup') body = viewFollowup();
     else if(a==='setup') body = isEditor() ? viewSetup(b) : '<div class="banner bad">Editors and admins only.</div>';
+    else if(a==='reports') body = viewReports(b||'summary');
     else if(a==='admin') body = isAdmin() ? await viewAdmin(b||'accounts') : '<div class="banner bad">Admin only.</div>';
     else if(a==='find') return findRecord(decodeURIComponent(b||''), c);
     else if(a==='account') body = viewAccount();
@@ -737,6 +756,7 @@ async function render(){
   }catch(e){ body = `<div class="banner bad">${esc(errText(e))}</div>`; }
   root().innerHTML = topBar(a||'patients') + `<main>${body}</main>`;
   afterRender(a||'patients');
+  if(a==='setup' && c){ const el = $('#set_'+c); if(el) el.scrollIntoView({block:'start'}); }
 }
 
 function topBar(active){
@@ -746,7 +766,7 @@ function topBar(active){
   return `<header class="top">
     <img src="${LOGO_WHITE}" alt="Ziemer">
     <span class="app">Clinical Data</span>
-    <nav class="nav">${tab('patients','Patients')}${tab('followup','Follow-up', navBadge(nc.due+nc.missed, nc.missed>0, `${nc.due} due now · ${nc.missed} missed (not recorded, window passed)`))}${tab('analyzer','Outcomes Analyzer')}${isEditor()?tab('setup','Hospital lists', navBadge(nc.ownMeds, false, `${nc.ownMeds} drug(s) added by hospitals, not in the shared list yet`)):''}${isAdmin()?tab('admin','Admin', navBadge(nc.pending, false, `${nc.pending} account request(s) waiting for approval`)):''}
+    <nav class="nav">${tab('patients','Patients')}${tab('followup','Follow-up', navBadge(nc.due+nc.missed, nc.missed>0, `${nc.due} due now · ${nc.missed} missed (not recorded, window passed)`))}${tab('analyzer','Outcomes Analyzer')}${tab('reports','Reports')}${isEditor()?tab('setup','Hospital lists', navBadge(nc.ownMeds, false, `${nc.ownMeds} drug(s) added by hospitals, not in the shared list yet`)):''}${isAdmin()?tab('admin','Admin', navBadge(nc.pending, false, `${nc.pending} account request(s) waiting for approval`)):''}
       ${tab('account','Account')}</nav>
     <span class="sp"></span>
     <div class="who"><b>${esc(S.profile.full_name||S.user.email)}</b><br>
@@ -1000,7 +1020,7 @@ function eyeCard(p, side){
     : due.length ? `<div class="banner warn fualert">Follow-up due now: ${due.map(f=>`${esc(f.en)} <span class="small">(until ${dm(f.to)})</span>`).join(', ')}.</div>` : '';
   return `<div class="card"><div class="eyehd"><span class="side">${side}</span>
       <div><b>${esc(d.procedure||'')}</b> · ${dmy(d.surgery_date)} · ${esc(d.surgeon_id||'')}<br>
-      <span class="muted small mono">${esc(e.record_id)}${(d.include_flag==='Exclude')?' · <span class="b bad">Excluded</span>':''}${d.enh_flag==='Yes'?' · <span class="b warn">Enhanced</span>':''}</span></div>
+      <span class="muted small mono">${esc(e.record_id)}${(d.include_flag==='Exclude')?' · <span class="b bad">Excluded</span>':''}${d.enh_flag==='Yes'?' · <span class="b warn">Enhanced</span>':''}${d.study_eye_flag==='Yes'?' · <span class="b n" title="Pre-selected study eye for research analysis">Study eye</span>':''}</span></div>
       <span class="sp" style="flex:1"></span>${isEditor()?`<a class="btn sm" href="#/eye/${p.id}/${side}">Edit eye</a><a class="btn sm pri" href="#/visit/${e.id}">Follow-up</a>`:''}</div>
     ${alert}<div class="tw"><table class="tl"><thead><tr><th>Stage</th><th>Date</th><th>SE</th><th>Refraction</th><th>UDVA</th><th>CDVA</th><th>Files</th><th></th></tr></thead>
     <tbody>${rows.join('')}</tbody></table></div></div>`;
@@ -1070,6 +1090,7 @@ function viewSetup(siteParam){
   const MD = setupSt.medications, medUse = id => used.filter(e=>medsOf(e.data).some(m=>m.med_id===id)).length;
   return `<div class="head" style="flex-wrap:nowrap;align-items:center;margin-bottom:4px"><h1 style="margin:0">Hospital lists</h1>
     <span class="sp"></span>${isAdmin()?`<select id="setupSite" title="${esc(site.code+' · '+site.name)}" style="width:340px;max-width:50vw;flex:none;text-overflow:ellipsis">${S.sites.map(s=>`<option value="${s.id}" ${s.id===siteId?'selected':''}>${esc(s.code)} · ${esc(s.name)}</option>`).join('')}</select>`:''}</div>
+    ${setupReturn?`<a class="small" href="${esc(setupReturn)}" id="setupBack">← Back to the eye form</a>`:''}
     <p class="muted" style="margin:0 0 16px">Surgeons, devices and medications offered as choices in the eye form of <b>${esc(site.code)}</b> · ${esc(site.name)}.</p>
     ${setupSt.dirty?'<div class="banner warn">Unsaved changes.</div>':''}
     <div class="card" id="setupForm"><h2>Devices</h2>
@@ -1081,7 +1102,7 @@ function viewSetup(siteParam){
       </tbody></table></div>
       <div class="actions left"><button class="btn sm" data-act="setupadd" data-k="devices">+ Add device</button></div>
 
-      <h2 style="margin-top:22px">Surgeons</h2>
+      <h2 style="margin-top:22px" id="set_surgeons">Surgeons</h2>
       <div class="tw"><table class="st"><thead><tr><th>Name <b>*</b></th>${D.length?`<th>Uses device</th>`:''}<th>Active</th><th>Eyes</th><th></th></tr></thead><tbody>
       ${SG.map(x=>`<tr><td><input type="text" data-sn="${x.id}" value="${esc(x.name||'')}" placeholder="Dr. …" style="min-width:220px"></td>
         ${D.length?`<td><div class="chk">${D.map(d=>`<label><input type="checkbox" data-sd="${x.id}" value="${d.id}" ${x.devices.includes(d.id)?'checked':''}> ${esc(deviceLabel(d)||'(unnamed)')}</label>`).join('')}</div></td>`:''}
@@ -1318,7 +1339,9 @@ const EYE_SECTIONS = [
   ]],
   ['Record status', [
     {k:'include_flag', l:'Include in analysis', t:'sel', opts:['Include','Exclude'], def:'Include'},
-    {k:'exclude_reason', l:'Exclusion reason', t:'text', free:1},
+    {k:'exclude_reason', l:'Exclusion reason', t:'text', free:1}
+  ]],
+  ['Enhancement / retreatment', [
     {k:'enh_flag', l:'Enhancement performed', t:'sel', opts:['No','Yes'], def:'No'},
     {k:'enh_date', l:'Enhancement date', t:'date'},
     {k:'enh_procedure', l:'Enhancement procedure', t:'text', free:1},
@@ -1351,7 +1374,7 @@ function numCheck(f, raw, E){
   return f.t==='num' && f.dp!==undefined ? Math.round(v*10**f.dp)/10**f.dp : v;
 }
 /* returns {E, data}; data uses the Analyzer's keys and conventions */
-function validateEye(vals, patient){
+function validateEye(vals, patient, side){
   const E = {}, out = {};
   for(const f of EYE_FIELDS){
     if(f.only && vals.procedure!==f.only) continue;
@@ -1369,6 +1392,8 @@ function validateEye(vals, patient){
   if(out.include_flag==='Exclude' && !out.exclude_reason) E.exclude_reason='Give the reason';
   if(out.pre_iop===undefined) delete out.pre_iop_m;          /* method only means something with a reading */
   if(out.enh_flag==='Yes' && !out.enh_date) E.enh_date='Required when enhancement = Yes';
+  if(out.study_eye_flag==='Yes' && patient && side){ const o = eyeOf(patient.id, side==='OD'?'OS':'OD');
+    if(o && o.data.study_eye_flag==='Yes') E.study_eye_flag=`The ${side==='OD'?'OS':'OD'} eye is already the study eye: one eye per patient. Set that eye to No first.`; }
   for(const p of ['pre_cyc','pre_ar']){
     const has = ['S','C','A'].filter(x=>out[`${p}_${x}`]!==undefined);
     if(has.length && (out[p+'_S']===undefined || out[p+'_C']===undefined)){ E[p+(out[p+'_S']===undefined?'_S':'_C')]='Enter sphere and cylinder'; }
@@ -1384,6 +1409,7 @@ function validateEye(vals, patient){
   if(!out.tx_target_C) delete out.tx_target_A;
   if(out.pre_km===undefined && out.pre_k1!==undefined && out.pre_k2!==undefined) out.pre_km = Math.round((out.pre_k1+out.pre_k2)/2*100)/100;
   if(out.include_flag==='Include') delete out.exclude_reason;
+  if(out.enh_flag!=='Yes') ['enh_date','enh_procedure','enh_reason'].forEach(k=>delete out[k]);
   return {E, data:out};
 }
 
@@ -1556,7 +1582,8 @@ function viewEyeForm(pid, side){
     if(k==='age_years') return p.birth_year
       ? (A.age ? `Auto: ${isoOk(V.surgery_date)?V.surgery_date.slice(0,4):'surgery year'} − born ${p.birth_year}` : `Typed in · <button class="linkbtn" data-act="autoon" data-k="age">use auto</button>`)
       : 'Add the birth year to the patient to calculate this';
-    if(k==='surgeon_id') return `No surgeon list for this hospital yet · <a href="#/setup">set up surgeons & devices</a>`;
+    if(k==='surgeon_id') return `No surgeon list for this hospital yet · <a href="#/setup/${p.site_id}/surgeons">set up surgeons & devices</a>`;
+    if(k==='study_eye_flag') return studyEyeNote(p, side, V.study_eye_flag);
     if(k==='tx_rsb') return proc!=='CLEAR' ? '' : (A.rsb ? 'Auto: pachymetry − cap − lenticule' : `Typed in · <button class="linkbtn" data-act="autoon" data-k="rsb">use auto</button>`);
     return '';
   }
@@ -1624,12 +1651,23 @@ function viewEyeForm(pid, side){
 
     ${medsCard(L)}
 
-    <div class="card"><h2>Record status</h2><div class="form">${['include_flag','exclude_reason','enh_flag','enh_date','enh_procedure','enh_reason'].map(top).join('')}</div></div>
+    <div class="card"><h2>Record status</h2><div class="form">${['include_flag','exclude_reason'].map(top).join('')}</div></div>
+    <div class="card" id="enhCard"><h2>Enhancement / retreatment</h2>
+      <p class="hint small" style="margin:-4px 0 10px">A second laser treatment on this eye after the first surgery (e.g. for residual refraction). Record it here, not as a new eye; the Outcomes Analyzer leaves out follow-up visits after this date.</p>
+      <div class="form">${(V.enh_flag==='Yes'?['enh_flag','enh_date','enh_procedure','enh_reason']:['enh_flag']).map(top).join('')}</div></div>
     <datalist id="surgeonList">${surgeons.map(s=>`<option value="${esc(s)}">`).join('')}</datalist>
     <datalist id="deviceList">${devices.map(s=>`<option value="${esc(s)}">`).join('')}</datalist>
     <div class="actions sticky">${e?`<button class="btn dang" data-act="deleye" data-id="${e.id}" style="margin-right:auto">Delete eye…</button>`:''}
       <a class="btn" href="#/patient/${pid}">Cancel</a><button class="btn pri" data-act="saveeye" data-pid="${pid}" data-side="${side}">Save eye</button></div>
     </div>`;
+}
+/* one study eye per patient (research analysis = one eye per patient) */
+function studyEyeNote(p, side, cur){
+  const os = side==='OD'?'OS':'OD', o = eyeOf(p.id, os), ov = o && o.data.study_eye_flag;
+  if(ov==='Yes') return cur==='Yes' ? '' : `The ${os} eye is the study eye of this patient.`;
+  if(cur==='Yes') return 'Study eye of this patient (one eye per patient).';
+  if(o) return `<span class="sewarn">No study eye chosen for this patient yet</span> · only needed for research analysis (one eye per patient)`;
+  return 'For research analysis: one eye per patient. Leave blank for routine audit.';
 }
 function lcCells(lc){
   const c = (id, v, t) => `<td class="calc" id="${id}">${v===null||v===undefined?'–':t?esc(String(v)):f2(v)}</td>`;
@@ -1650,7 +1688,7 @@ function siteLists(siteId){
   const shared = medCatalog().map(x=>({...x, central:true, active: x.active!==false && use.has(x.id)}));
   const own = (Array.isArray(st.medications) ? st.medications : []).map(x=>({...x, central:false}));
   return { devices: Array.isArray(st.devices) ? st.devices : [], surgeons: Array.isArray(st.surgeons) ? st.surgeons : [],
-           medications: shared.concat(own) };
+           medications: shared.concat(own), siteId };
 }
 const deviceValue = d => (d.serial||'').trim() || d.name;            /* stored in device_serial */
 const deviceLabel = d => d.serial ? `${d.name} · SN ${d.serial}` : d.name;
@@ -1660,7 +1698,7 @@ function surgeonField(L, V, E){
   const extra = cur && !act.some(s=>s.name===cur) ? `<option value="${esc(cur)}" selected>${esc(cur)} (not in list)</option>` : '';
   return `<div class="f${E.surgeon_id?' bad':''}"><label for="f_surgeon_id">Surgeon <b>*</b></label>
     <select id="f_surgeon_id" data-f="surgeon_id"><option value="">— choose —</option>${act.map(s=>`<option value="${esc(s.name)}" ${s.name===cur?'selected':''}>${esc(s.name)}</option>`).join('')}${extra}</select>
-    <span class="hint"><a href="#/setup">Edit list</a></span>${E.surgeon_id?`<span class="err">${esc(E.surgeon_id)}</span>`:''}</div>`;
+    <span class="hint"><a href="#/setup/${L.siteId}/surgeons">Edit list</a></span>${E.surgeon_id?`<span class="err">${esc(E.surgeon_id)}</span>`:''}</div>`;
 }
 function deviceField(L, V, E){
   const sg = L.surgeons.find(s=>s.name===V.surgeon_id), ds = devicesFor(L, sg), cur = V.device_serial || '';
@@ -1729,6 +1767,8 @@ function wireEyeForm(){
   if(tf) tf.onchange = () => { formState.txfill = tf.value; setTxFillDefault(tf.value); formState.vals = {...formState.vals, ...readForm(form)}; render(); };
   const proc = $('[data-f="procedure"]', form);
   if(proc) proc.onchange = () => { formState.vals = {...formState.vals, ...readForm(form)}; render(); };
+  for(const k of ['enh_flag','study_eye_flag']){ const el = $(`[data-f="${k}"]`, form);
+    if(el) el.onchange = () => { formState.vals = {...formState.vals, ...readForm(form)}; render().then(()=>{ const n=$(`[data-f="${k}"]`); if(n) n.focus(); }); }; }
   const sg = $('select[data-f="surgeon_id"]', form);
   if(sg) sg.onchange = () => { formState.vals = {...formState.vals, ...readForm(form)};
     const L = siteLists(p.site_id), s1 = L.surgeons.find(x=>x.name===sg.value);
@@ -1743,7 +1783,7 @@ async function saveEye(pid, side){
   formState.vals = {...formState.vals, ...readForm($('#eyeForm'))};
   applyAutos(formState.vals, p);
   medsRead();
-  const {E, data} = validateEye(formState.vals, p);
+  const {E, data} = validateEye(formState.vals, p, formState.key.split(':')[2]);
   const MV = validateMeds();
   formState.errs = E; formState.medErr = MV.E;
   if(!data || Object.keys(MV.E).length){ render(); if(!data) window.scrollTo(0,0); else { const c=$('#medsCard'); c && c.scrollIntoView(); } return; }
@@ -2001,8 +2041,8 @@ function medsCard(L){
       ${rows.length?`<div class="tw"><table class="meds"><thead><tr><th style="width:140px">Group</th><th>Trade name</th><th>Generic name</th><th style="width:130px">${k==='intra'?'Drops':'Drops per day'}</th><th style="width:190px">Duration</th><th>Note</th><th style="width:30px"></th></tr></thead>
         <tbody>${rows.map(row).join('')}</tbody></table></div>`:`<div class="muted small mnone">No ${l.toLowerCase()} medication recorded.</div>`}</div>`;
   };
-  return `<div class="card" id="medsCard"><div class="ch"><h2>Medication</h2><span class="sp"></span><a class="small" href="#/setup">Edit medication list</a></div>
-    ${meds.length?'':`<div class="banner warn">No medication list for this hospital yet. Add the drugs under <a href="#/setup">Hospital lists</a> first.</div>`}
+  return `<div class="card" id="medsCard"><div class="ch"><h2>Medication</h2><span class="sp"></span><a class="small" href="#/setup/${L.siteId}/meds">Edit medication list</a></div>
+    ${meds.length?'':`<div class="banner warn">No medication list for this hospital yet. Add the drugs under <a href="#/setup/${L.siteId}/meds">Hospital lists</a> first.</div>`}
     ${MED_STAGES.map(stage).join('')}
     <p class="hint small">Choose a group to narrow the list. Drops per day × duration, e.g. 4 ×/day for 1 week; add a second row of the same drug for a taper.</p></div>`;
 }
@@ -4030,7 +4070,7 @@ function medsSetupHtml(siteId, used){
       <input type="checkbox" data-mu="${x.id}" ${useSet.has(x.id)?'checked':''} ${x.active===false&&!useSet.has(x.id)?'disabled':''}>
       <span class="medtx">${medLabel(x, `${x.active===false?' <span class="muted small">(inactive)</span>':''}${medEyes(x.id, used)?` <span class="muted small">· ${medEyes(x.id, used)} eye(s)</span>`:''}`)}</span></label>`).join('')}</div>` : '';
   }).join('');
-  return `<h2 style="margin-top:22px">Medications</h2>
+  return `<h2 style="margin-top:22px" id="set_meds">Medications</h2>
     <h3 class="sub">From the shared list</h3>
     <p class="muted small" style="margin:2px 0 8px">Tick the drugs this hospital uses; only ticked drugs are offered in the eye form. The shared list is the same for every hospital${isAdmin()?' — edit it in the card below.':' and kept by the administrator.'}</p>
     ${cat.length>12 ? `<input type="search" id="muQ" placeholder="Find a drug…" style="max-width:280px;margin:0 0 8px">` : ''}
@@ -4302,6 +4342,241 @@ document.addEventListener('click', async ev => {
       toast(`${r.data.added} drug(s) added to the shared list, ${r.data.merged} merged with one already there · ${r.data.records} eye record(s) updated`); render();
     }
   }catch(e){ b.disabled = false; toast(errText(e), true); }
+});
+
+/* =====================================================================
+   Reports: a summary report (cases, follow-up, outcomes, complications)
+   and a data-quality report (what is missing or needs checking, with a
+   link to fix each item). Printable and exportable to Excel.
+   Patient codes only: no HN, no names.
+   ===================================================================== */
+let repF = {site:null, preset:'12m', from:'', to:'', proc:'all', dqCat:'all', dqSev:'all'};
+const REP_PRESETS = {'12m':'Last 12 months', ytd:'This year', ly:'Last year', all:'All time', custom:'Custom'};
+function repRange(){
+  const t = todayISO(), y = Number(t.slice(0,4));
+  if(repF.preset==='12m') return [addDays(t, -365), t];
+  if(repF.preset==='ytd') return [`${y}-01-01`, t];
+  if(repF.preset==='ly') return [`${y-1}-01-01`, `${y-1}-12-31`];
+  if(repF.preset==='custom') return [repF.from||'', repF.to||''];
+  return ['', ''];
+}
+function repSite(){ return isAdmin() ? (repF.site || (S.siteFilter!=='all' && S.siteFilter) || 'all') : S.profile.site_id; }
+/* eyes in scope: hospital + surgery period + procedure */
+function repEyes(){
+  const site = repSite(), [from, to] = repRange();
+  return S.eyes.filter(e=>{
+    const d = e.data||{}; if(!patientById(e.patient_id)) return false;
+    if(site!=='all' && e.site_id!==site) return false;
+    if(repF.proc!=='all' && d.procedure!==repF.proc) return false;
+    if(from && !(d.surgery_date && d.surgery_date>=from)) return false;
+    if(to && !(d.surgery_date && d.surgery_date<=to)) return false;
+    return true;
+  });
+}
+/* like the Analyzer: a visit after an enhancement is not an outcome of the first surgery */
+const afterEnh = (e, v) => e.data.enh_flag==='Yes' && isoOk(e.data.enh_date) && isoOk(v.data.date) && v.data.date > e.data.enh_date;
+const pct = (a, b) => b ? `${Math.round(a/b*100)}%` : '–';
+const pctN = (a, b) => b ? Math.round(a/b*1000)/10 : null;
+const repScopeText = () => { const site = repSite(), [f,t] = repRange(), s = site==='all' ? 'All hospitals' : (()=>{ const x=siteById(site); return x?`${x.code} · ${x.name}`:''; })();
+  return `${s} · surgery ${f||t ? `${f?dmy(f):'…'} – ${t?dmy(t):'…'}` : 'all dates'}${repF.proc!=='all'?' · '+repF.proc:''}`; };
+
+/* ---------------- summary numbers ---------------- */
+function repSummary(eyes){
+  const inc = eyes.filter(e=>(e.data.include_flag||'Include')!=='Exclude');
+  const pts = new Set(eyes.map(e=>e.patient_id));
+  const procs = [...new Set(eyes.map(e=>e.data.procedure||'–'))].sort();
+  /* cases by month */
+  const months = {}; eyes.forEach(e=>{ const m = String(e.data.surgery_date||'').slice(0,7) || '–'; (months[m] = months[m] || {})[e.data.procedure||'–'] = ((months[m]||{})[e.data.procedure||'–']||0) + 1; });
+  /* follow-up completion: visits whose window has ended, or that were recorded / marked did not attend */
+  const today = todayISO();
+  const fu = VISITS.map(V=>{ let elig=0, done=0, dna=0, missed=0;
+    inc.forEach(e=>{ const f = followUps(e, today).find(x=>x.k===V.k); if(!f) return;
+      if(f.status==='done'){ elig++; done++; } else if(f.status==='dna'){ elig++; dna++; } else if(f.status==='overdue'){ elig++; missed++; } });
+    return {V, elig, done, dna, missed}; });
+  /* outcomes per visit, included eyes with the visit recorded */
+  const out = VISITS.map(V=>{ const rows = [];
+    inc.forEach(e=>{ const v = visitOf(e.id, V.k); if(!v || !v.data || v.data.dna || afterEnh(e, v)) return;
+      const d = v.data, se = seqOf(d.S ?? null, d.C ?? null), ud = vaToLogMAR(d.udva,'Auto'), cd = vaToLogMAR(d.cdva,'Auto'), pcd = vaToLogMAR(e.data.pre_cdva,'Auto');
+      rows.push({se, ud, cd, loss: cd!==null && pcd!==null ? cd - pcd : null}); });
+    const se = rows.map(r=>r.se).filter(x=>x!==null), ud = rows.map(r=>r.ud).filter(x=>x!==null), ls = rows.map(r=>r.loss).filter(x=>x!==null);
+    const mean = se.length ? se.reduce((a,b)=>a+b,0)/se.length : null;
+    const sd = se.length>1 ? Math.sqrt(se.reduce((a,b)=>a+(b-mean)**2,0)/(se.length-1)) : null;
+    return {V, n:rows.length, nse:se.length, mean, sd,
+      w50: se.filter(x=>Math.abs(x)<=0.5+1e-9).length, w100: se.filter(x=>Math.abs(x)<=1+1e-9).length,
+      nud: ud.length, u20: ud.filter(x=>x<=0+1e-9).length, u40: ud.filter(x=>x<=Math.log10(2)+1e-9).length,
+      nls: ls.length, loss2: ls.filter(x=>x>=0.2-1e-9).length}; });
+  /* complications */
+  const intra = {}, post = {}; let postEyes = 0;
+  eyes.forEach(e=>{ const c = e.data.tx_intraop_cx; if(c && c!=='None') intra[c]=(intra[c]||0)+1;
+    let any = false; visitsOf(e.id).forEach(v=>{ const x = v.data && v.data.cx; if(x && x!=='None'){ post[x]=(post[x]||0)+1; any = true; } }); if(any) postEyes++; });
+  /* surgeons */
+  const sg = {}; eyes.forEach(e=>{ const k = e.data.surgeon_id||'–'; (sg[k] = sg[k] || []).push(e); });
+  const surgeons = Object.entries(sg).sort((a,b)=>b[1].length-a[1].length).map(([name, es])=>{
+    const ie = es.filter(e=>(e.data.include_flag||'Include')!=='Exclude');
+    let elig=0, done=0, n=0, w50=0;
+    ie.forEach(e=>{ const f = followUps(e, today).find(x=>x.k==='m3'); if(f && ['done','dna','overdue'].includes(f.status)){ elig++; if(f.status==='done') done++; }
+      const v = visitOf(e.id,'m3'); const se = v && v.data && !v.data.dna && !afterEnh(e, v) ? seqOf(v.data.S ?? null, v.data.C ?? null) : null; if(se!==null){ n++; if(Math.abs(se)<=0.5+1e-9) w50++; } });
+    return {name, eyes:es.length, procs:[...new Set(es.map(e=>e.data.procedure||'–'))].join(', '), elig, done, n, w50, enh: es.filter(e=>e.data.enh_flag==='Yes').length}; });
+  return {eyes, inc, pts:pts.size, procs, months, fu, out, intra, post, postEyes, surgeons,
+    excl: eyes.length - inc.length, enh: eyes.filter(e=>e.data.enh_flag==='Yes').length};
+}
+
+/* ---------------- data quality ---------------- */
+const DQ_CATS = {consent:'Consent', hn:'HN', eye:'Eye record', visit:'Follow-up record', missed:'Missed follow-up', lists:'Hospital lists', study:'Study eye'};
+const DQ_SEV = {error:'<span class="b bad">Fix</span>', warn:'<span class="b warn">Check</span>', info:'<span class="b n">Info</span>'};
+function repQuality(){
+  const site = repSite(), [from, to] = repRange(), out = [];
+  const inScope = e => (site==='all' || e.site_id===site) && (repF.proc==='all' || e.data.procedure===repF.proc)
+    && (!from || (e.data.surgery_date||'')>=from) && (!to || ((e.data.surgery_date||'')<=to && e.data.surgery_date));
+  const add = (sev, cat, p, side, issue, href) => out.push({sev, cat, p, side, issue, href});
+  const pts = S.patients.filter(p=>site==='all' || p.site_id===site);
+  /* patient level: only patients with an eye in the period, or no eye at all (an unfinished record) */
+  const eyesIn = S.eyes.filter(e=>e.data && inScope(e));
+  const pIn = new Set(eyesIn.map(e=>e.patient_id));
+  const pNoEye = pts.filter(p=>!eyesOf(p.id).length);
+  const hosp = id => siteById(id);
+  for(const p of pts.filter(p=>pIn.has(p.id) || !eyesOf(p.id).length)){
+    if(p.consent_status==='pending') add('warn','consent',p,'','Consent still pending',`#/patient/${p.id}`);
+    if(p.consent_status==='withdrawn') add('info','consent',p,'','Consent withdrawn: left out of exports',`#/patient/${p.id}`);
+    if(S.hn && !S.hn.has(p.id)) add('warn','hn',p,'','HN not recorded',`#/patient/${p.id}`);
+  }
+  for(const p of pNoEye) add('warn','eye',p,'','No eye recorded yet',`#/patient/${p.id}`);
+  for(const g of (S.hnDup||[])){ const codes = g.patient_codes || [];
+    codes.map(c=>S.patients.find(x=>x.patient_code===c)).filter(p=>p && (site==='all'||p.site_id===site))
+      .forEach(p=>add('error','hn',p,'',`Same HN as ${codes.filter(c=>c!==p.patient_code).join(', ')}`,`#/patient/${p.id}`)); }
+  const today = todayISO();
+  for(const e of eyesIn){
+    const p = patientById(e.patient_id), d = e.data, side = e.side || d.side, proc = d.procedure, L = siteLists(e.site_id);
+    const miss = EYE_FIELDS.filter(f=>f.req && (!f.only || f.only===proc) && (d[f.k]===undefined || d[f.k]===null || d[f.k]===''));
+    if(miss.length) add('error','eye',p,side,`Missing: ${miss.map(f=>f.l).join(', ')}`,`#/eye/${p.id}/${side}`);
+    if(L.surgeons.length && d.surgeon_id && !L.surgeons.some(s=>s.name===d.surgeon_id)) add('warn','lists',p,side,`Surgeon “${d.surgeon_id}” is not in the hospital list`,`#/setup/${e.site_id}/surgeons`);
+    if(L.devices.length && d.device_serial && !L.devices.some(x=>deviceValue(x)===d.device_serial)) add('warn','lists',p,side,`Device “${d.device_serial}” is not in the hospital list`,`#/setup/${e.site_id}`);
+    const badMed = medsOf(d).filter(m=>m.med_id && !L.medications.some(x=>x.id===m.med_id));
+    if(badMed.length) add('warn','lists',p,side,`Medication not in the list: ${badMed.map(m=>m.name||m.generic||'?').join(', ')}`,`#/eye/${p.id}/${side}`);
+    if((d.include_flag||'Include')==='Exclude') continue;               /* excluded eyes: no follow-up checks */
+    for(const f of followUps(e, today)){
+      if(f.status==='overdue') add('warn','missed',p,side,`${f.en} not recorded · window ended ${dmy(f.to)}`,`#/visit/${e.id}/${f.k}`);
+      if(f.status!=='done') continue;
+      const v = f.visit.data || {};
+      const vm = VISIT_FIELDS_F.filter(x=>x.req && (v[x.k]===undefined || v[x.k]===null || v[x.k]===''));
+      if(vm.length) add('error','visit',p,side,`${f.en}: missing ${vm.map(x=>x.l).join(', ')}`,`#/visit/${e.id}/${f.k}`);
+      if(isoOk(v.date) && d.surgery_date){ const n = daysBetween(d.surgery_date, v.date);
+        if(n<f.lo || n>f.hi) add('info','visit',p,side,`${f.en} on day ${n}: outside the window (day ${f.lo}–${f.hi}), not counted in the Outcomes Analyzer`,`#/visit/${e.id}/${f.k}`); }
+    }
+  }
+  /* study eye: both eyes "Yes" is an error; none chosen matters only where the hospital uses study eyes */
+  const bySite = {}; eyesIn.forEach(e=>{ (bySite[e.site_id] = bySite[e.site_id] || new Set()); if(e.data.study_eye_flag==='Yes') bySite[e.site_id].add(e.patient_id); });
+  for(const pid of pIn){ const p = patientById(pid), es = eyesOf(pid); if(!p) continue;
+    const yes = es.filter(e=>e.data.study_eye_flag==='Yes');
+    if(yes.length>1) add('error','study',p,'OU','Both eyes are marked as the study eye: set one eye to No',`#/eye/${p.id}/OS`);
+    else if(!yes.length && es.length===2 && bySite[p.site_id] && bySite[p.site_id].size) add('info','study',p,'OU','No study eye chosen (this hospital uses study eyes)',`#/eye/${p.id}/OD`);
+  }
+  const rank = {error:0, warn:1, info:2};
+  return out.sort((a,b)=>rank[a.sev]-rank[b.sev] || String(a.p.patient_code).localeCompare(String(b.p.patient_code), undefined, {numeric:true}) || String(a.side).localeCompare(String(b.side)));
+}
+
+/* ---------------- page ---------------- */
+function viewReports(tab){
+  const sites = isAdmin() ? S.sites : [];
+  const procs = [...new Set(S.eyes.map(e=>e.data && e.data.procedure).filter(Boolean))].sort();
+  const filt = `<div class="toolbar repbar noprint">
+    ${isAdmin()?`<select id="repSite"><option value="all">All hospitals</option>${sites.map(s=>`<option value="${s.id}" ${repSite()===s.id?'selected':''}>${esc(s.code)}</option>`).join('')}</select>`:''}
+    <select id="repPreset" title="Surgery date">${Object.entries(REP_PRESETS).map(([k,l])=>`<option value="${k}" ${repF.preset===k?'selected':''}>${l}</option>`).join('')}</select>
+    ${repF.preset==='custom'?`<input type="date" id="repFrom" value="${esc(repF.from)}" title="Surgery from"><input type="date" id="repTo" value="${esc(repF.to)}" title="Surgery to">`:''}
+    <select id="repProc"><option value="all">All procedures</option>${procs.map(p=>`<option ${repF.proc===p?'selected':''}>${esc(p)}</option>`).join('')}</select>
+    <button class="btn" data-act="repxlsx">Export Excel</button><button class="btn" data-act="repprint">Print / PDF</button></div>`;
+  const tabs = `<div class="seg noprint" id="repTabs">${[['summary','Summary'],['quality','Data quality']].map(([k,l])=>`<a href="#/reports/${k}" class="${tab===k?'on':''}">${l}</a>`).join('')}</div>`;
+  const body = tab==='quality' ? repQualityHtml() : repSummaryHtml();
+  return `<div class="head"><div><h1>Reports</h1><div class="muted">${esc(repScopeText())} · made ${dmy(todayISO())}</div></div><span class="sp"></span>${tabs}</div>
+    ${filt}<div id="repBody">${body}</div>`;
+}
+const tile = (n, l, sub='') => `<div class="rtile"><div class="rn">${n}</div><div class="rl">${l}</div>${sub?`<div class="rs">${sub}</div>`:''}</div>`;
+function repSummaryHtml(){
+  const R = repSummary(repEyes());
+  if(!R.eyes.length) return '<div class="card empty">No eyes with a surgery in this period.</div>';
+  const m3 = R.fu.find(x=>x.V.k==='m3'), o3 = R.out.find(x=>x.V.k==='m3');
+  const months = Object.keys(R.months).sort(), maxM = Math.max(...months.map(m=>Object.values(R.months[m]).reduce((a,b)=>a+b,0)));
+  const nDq = repQuality().filter(x=>x.sev!=='info').length;
+  const cxRows = (o, n) => Object.entries(o).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="num">${v}</td><td class="num">${pct(v,n)}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">None recorded</td></tr>';
+  return `<div class="rtiles">
+      ${tile(R.pts,'Patients')}${tile(R.eyes.length,'Eyes', R.procs.join(' · '))}
+      ${tile(R.excl,'Excluded eyes', pct(R.excl,R.eyes.length)+' of eyes')}
+      ${tile(R.enh,'Enhancements', pct(R.enh,R.eyes.length)+' of eyes')}
+      ${tile(m3.elig?pct(m3.done,m3.elig):'–','3-month follow-up', `${m3.done} of ${m3.elig} due`)}
+      ${tile(o3.nse?pct(o3.w50,o3.nse):'–','SE within ±0.50 D at 3 months', `${o3.w50} of ${o3.nse} eyes`)}
+      ${tile(nDq,'Data-quality items', `<a href="#/reports/quality" class="noprint">open the list</a>`)}</div>
+    <div class="rgrid">
+    <div class="card"><h2>Cases by month</h2><div class="tw"><table class="rep"><thead><tr><th>Month</th>${R.procs.map(p=>`<th class="num">${esc(p)}</th>`).join('')}<th class="num">Eyes</th><th></th></tr></thead><tbody>
+      ${months.map(m=>{ const n = Object.values(R.months[m]).reduce((a,b)=>a+b,0); return `<tr><td>${m==='–'?'–':`${m.slice(5,7)}/${m.slice(0,4)}`}</td>${R.procs.map(p=>`<td class="num">${R.months[m][p]||''}</td>`).join('')}<td class="num"><b>${n}</b></td><td class="barc"><span class="bar" style="width:${Math.round(n/maxM*100)}%"></span></td></tr>`; }).join('')}
+    </tbody></table></div></div>
+    <div class="card"><h2>Follow-up completion</h2><p class="hint small">Included eyes whose visit window has ended. Completion = recorded ÷ due.</p>
+      <div class="tw"><table class="rep"><thead><tr><th>Visit</th><th class="num">Due</th><th class="num">Recorded</th><th class="num">Did not attend</th><th class="num">Missed</th><th class="num">Completion</th></tr></thead><tbody>
+      ${R.fu.map(x=>`<tr><td>${x.V.en}</td><td class="num">${x.elig}</td><td class="num">${x.done}</td><td class="num">${x.dna}</td><td class="num">${x.missed}</td><td class="num"><b>${x.elig?pct(x.done,x.elig):'–'}</b></td></tr>`).join('')}
+      </tbody></table></div></div>
+    </div>
+    <div class="card"><h2>Outcomes</h2><p class="hint small">Included eyes with the visit recorded (visits after an enhancement are left out). SE = manifest sphere + cylinder ÷ 2. CDVA loss is compared with the pre-op CDVA (2 lines = 0.2 logMAR). Full analysis: Outcomes Analyzer.</p>
+      <div class="tw"><table class="rep"><thead><tr><th>Visit</th><th class="num">Eyes</th><th class="num">Mean SE ± SD (D)</th><th class="num">SE ±0.50 D</th><th class="num">SE ±1.00 D</th><th class="num">UDVA 20/20 or better</th><th class="num">UDVA 20/40 or better</th><th class="num">CDVA loss ≥2 lines</th></tr></thead><tbody>
+      ${R.out.map(x=>`<tr><td>${x.V.en}</td><td class="num">${x.n||'–'}</td><td class="num">${x.mean===null?'–':`${f2(x.mean)}${x.sd===null?'':' ± '+x.sd.toFixed(2)}`}</td>
+        <td class="num">${x.nse?pct(x.w50,x.nse):'–'}</td><td class="num">${x.nse?pct(x.w100,x.nse):'–'}</td><td class="num">${x.nud?pct(x.u20,x.nud):'–'}</td><td class="num">${x.nud?pct(x.u40,x.nud):'–'}</td><td class="num">${x.nls?`${x.loss2} (${pct(x.loss2,x.nls)})`:'–'}</td></tr>`).join('')}
+      </tbody></table></div></div>
+    <div class="rgrid">
+    <div class="card"><h2>Surgeons</h2><div class="tw"><table class="rep"><thead><tr><th>Surgeon</th><th>Procedures</th><th class="num">Eyes</th><th class="num">3-month follow-up</th><th class="num">SE ±0.50 D at 3 months</th><th class="num">Enhancements</th></tr></thead><tbody>
+      ${R.surgeons.map(s=>`<tr><td>${esc(s.name)}</td><td class="small">${esc(s.procs)}</td><td class="num">${s.eyes}</td><td class="num">${s.elig?`${pct(s.done,s.elig)} <span class="muted small">(${s.done}/${s.elig})</span>`:'–'}</td><td class="num">${s.n?`${pct(s.w50,s.n)} <span class="muted small">(${s.w50}/${s.n})</span>`:'–'}</td><td class="num">${s.enh||''}</td></tr>`).join('')}
+      </tbody></table></div></div>
+    <div class="card"><h2>Complications</h2>
+      <h3 class="sub">Intra-op events <span class="muted small">(% of ${R.eyes.length} eyes)</span></h3><div class="tw"><table class="rep"><tbody>${cxRows(R.intra, R.eyes.length)}</tbody></table></div>
+      <h3 class="sub">Post-op complications <span class="muted small">(${R.postEyes} eye(s) with at least one)</span></h3><div class="tw"><table class="rep"><tbody>${cxRows(R.post, R.eyes.length)}</tbody></table></div></div>
+    </div>`;
+}
+function repQualityHtml(){
+  const all = repQuality();
+  const list = all.filter(x=>(repF.dqCat==='all' || x.cat===repF.dqCat) && (repF.dqSev==='all' || x.sev===repF.dqSev));
+  const nc = c => all.filter(x=>x.cat===c).length, ns = s => all.filter(x=>x.sev===s).length;
+  return `<div class="rtiles">${tile(ns('error'),'To fix','missing or conflicting data')}${tile(ns('warn'),'To check','pending, missed or not in the lists')}${tile(ns('info'),'For information')}</div>
+    <div class="toolbar noprint" style="margin:0 0 10px">
+      <div class="seg" id="dqSev">${[['all','All'],['error','To fix'],['warn','To check'],['info','Info']].map(([k,l])=>`<button data-dqsev="${k}" class="${repF.dqSev===k?'on':''}">${l}</button>`).join('')}</div>
+      <select id="dqCat"><option value="all">All topics (${all.length})</option>${Object.entries(DQ_CATS).map(([k,l])=>`<option value="${k}" ${repF.dqCat===k?'selected':''}>${l} (${nc(k)})</option>`).join('')}</select></div>
+    ${list.length?`<div class="card"><div class="tw"><table class="rep dq"><thead><tr><th></th><th>Topic</th><th>Patient</th><th>Eye</th>${isAdmin()&&repSite()==='all'?'<th>Hospital</th>':''}<th>Item</th><th class="noprint"></th></tr></thead><tbody>
+      ${list.map(x=>`<tr><td>${DQ_SEV[x.sev]}</td><td class="small">${DQ_CATS[x.cat]}</td><td class="mono"><a href="#/patient/${x.p.id}">${esc(x.p.patient_code)}</a></td><td>${esc(x.side||'')}</td>
+        ${isAdmin()&&repSite()==='all'?`<td class="small">${esc((siteById(x.p.site_id)||{}).code||'')}</td>`:''}<td>${esc(x.issue)}</td>
+        <td class="noprint">${isEditor()?`<a class="btn sm" href="${x.href}">Open</a>`:''}</td></tr>`).join('')}</tbody></table></div></div>`
+      : `<div class="card empty">${all.length?'Nothing with this filter.':'No data-quality items in this period. 👍'}</div>`}
+    <p class="hint small">Checked: consent, HN, required fields of each eye and follow-up visit, follow-up windows, missed visits, surgeons / devices / medications against the hospital lists, and the study eye. Eyes excluded from analysis are not checked for follow-up.</p>`;
+}
+
+/* ---------------- Excel ---------------- */
+async function repExport(){
+  const X = await xlsxLib(), wb = X.utils.book_new(), R = repSummary(repEyes()), Q = repQuality();
+  const add = (name, aoa, w) => { const ws = X.utils.aoa_to_sheet(aoa); if(w) ws['!cols'] = w.map(n=>({wch:n})); X.utils.book_append_sheet(wb, ws, name); };
+  add('Summary', [['Report', 'Clinical Data summary'], ['Scope', repScopeText()], ['Made', dmy(todayISO())], [],
+    ['Patients', R.pts], ['Eyes', R.eyes.length], ['Excluded eyes', R.excl], ['Enhancements', R.enh], [],
+    ['Month', ...R.procs, 'Eyes'], ...Object.keys(R.months).sort().map(m=>[m, ...R.procs.map(p=>R.months[m][p]||0), Object.values(R.months[m]).reduce((a,b)=>a+b,0)])], [22,14,14,14,14]);
+  add('Follow-up', [['Visit','Due','Recorded','Did not attend','Missed','Completion %'], ...R.fu.map(x=>[x.V.en, x.elig, x.done, x.dna, x.missed, pctN(x.done,x.elig)])], [12,8,10,14,8,13]);
+  add('Outcomes', [['Visit','Eyes','Mean SE (D)','SD (D)','SE ±0.50 D %','SE ±1.00 D %','UDVA 20/20+ %','UDVA 20/40+ %','CDVA loss ≥2 lines (eyes)'],
+    ...R.out.map(x=>[x.V.en, x.n, x.mean===null?null:Math.round(x.mean*100)/100, x.sd===null?null:Math.round(x.sd*100)/100, pctN(x.w50,x.nse), pctN(x.w100,x.nse), pctN(x.u20,x.nud), pctN(x.u40,x.nud), x.nls?x.loss2:null])], [12,7,12,9,13,13,14,14,22]);
+  add('Surgeons', [['Surgeon','Procedures','Eyes','3-month due','3-month recorded','SE ±0.50 D at 3 months (eyes)','of eyes','Enhancements'],
+    ...R.surgeons.map(s=>[s.name, s.procs, s.eyes, s.elig, s.done, s.w50, s.n, s.enh])], [24,16,7,12,15,26,8,13]);
+  add('Complications', [['Type','Kind','Eyes'], ...Object.entries(R.intra).map(([k,v])=>[k,'Intra-op',v]), ...Object.entries(R.post).map(([k,v])=>[k,'Post-op',v])], [30,10,7]);
+  add('Data quality', [['Severity','Topic','Patient','Eye','Hospital','Item'],
+    ...Q.map(x=>[{error:'Fix',warn:'Check',info:'Info'}[x.sev], DQ_CATS[x.cat], x.p.patient_code, x.side, (siteById(x.p.site_id)||{}).code||'', x.issue])], [9,16,14,5,9,70]);
+  const site = repSite(), code = site==='all' ? 'All' : (siteById(site)||{}).code || '';
+  X.writeFile(wb, `Report_${code}_${todayISO()}.xlsx`);
+}
+
+document.addEventListener('change', ev => {
+  const t = ev.target; if(!t || !t.id) return;
+  if(t.id==='repSite'){ repF.site = t.value; render(); }
+  else if(t.id==='repPreset'){ repF.preset = t.value; if(t.value==='custom' && !repF.from){ const [f,to] = [addDays(todayISO(),-365), todayISO()]; repF.from=f; repF.to=to; } render(); }
+  else if(t.id==='repFrom'){ repF.from = t.value; render(); }
+  else if(t.id==='repTo'){ repF.to = t.value; render(); }
+  else if(t.id==='repProc'){ repF.proc = t.value; render(); }
+  else if(t.id==='dqCat'){ repF.dqCat = t.value; render(); }
+});
+document.addEventListener('click', async ev => {
+  const b = ev.target.closest('[data-act^="rep"],[data-dqsev]'); if(!b) return;
+  if(b.dataset.dqsev){ repF.dqSev = b.dataset.dqsev; render(); return; }
+  if(b.dataset.act==='repprint') window.print();
+  else if(b.dataset.act==='repxlsx'){ try{ await repExport(); }catch(e){ toast(errText(e), true); } }
 });
 /* =====================================================================
    Wiring + boot

@@ -1289,6 +1289,11 @@ function parseWorkbook(wb){
   for(const [eid,n] of eyeCounts.entries()){
     if(n>1) qadd('WARNING','DUPLICATE_EYE_IDENTITY',null,eid,'patient_id + side',`Patient + side identity appears ${n} times; paired and eye-level analyses may be ambiguous.`);
   }
+  const studyN=new Map();
+  eyes.forEach(e=>{ if(truthyStudyFlag(e)) studyN.set(e.patient,(studyN.get(e.patient)||0)+1); });
+  for(const [pid,n] of studyN.entries()){
+    if(n>1) qadd('WARNING','STUDY_EYE_BOTH',null,pid,'study_eye_flag','Both eyes are marked as the pre-selected study eye; research mode (1 eye/patient) uses one of them. Set one eye to No.');
+  }
 
   /* Schema migration for research v3: older workbooks remain readable, while the
      two optional target-cylinder fields are appended so edits can round-trip. */
@@ -3594,7 +3599,8 @@ const SEC_DESC = {
   'Identification':'Who and when. The patient ID must be de-identified.',
   'Pre-operative':'Manifest refraction and biometry on the day of assessment.',
   'Treatment':'What was entered into the laser, and the profile used.',
-  'Record status':'Whether this eye counts towards the audit.'
+  'Record status':'Whether this eye counts towards the audit.',
+  'Enhancement / retreatment':'A second laser treatment on this eye after the first surgery.'
 };
 /* every key the exporter writes when there is no source workbook to preserve */
 const EXPORT_KEYS = ['record_id','patient_id','side','procedure','gender','age_years','surgery_date',
@@ -3946,7 +3952,9 @@ const RG_EYE_SECTIONS = [
   ]],
   ['Record status', [
     {k:'include_flag', l:'Include in analysis', t:'sel', opts:['Include','Exclude'], def:'Include'},
-    {k:'exclude_reason', l:'Exclusion reason', t:'text', free:1},
+    {k:'exclude_reason', l:'Exclusion reason', t:'text', free:1}
+  ]],
+  ['Enhancement / retreatment', [
     {k:'enh_flag', l:'Enhancement performed', t:'sel', opts:['No','Yes'], def:'No'},
     {k:'enh_date', l:'Enhancement date', t:'date'},
     {k:'enh_procedure', l:'Enhancement procedure', t:'text', free:1},
@@ -4311,12 +4319,14 @@ function rgEyeFormHtml(V){
       <div><h6>Events</h6>${rgRowField(RGE.tx_intraop_cx, V)}
         <div class="ff${E.tx_comments?' bad':''}">${rgInput(RGE.tx_comments, V.tx_comments, 'placeholder="Surgery notes"')}${E.tx_comments?`<span class="fe">${esc(E.tx_comments)}</span>`:''}</div></div>
     </div>`;
-  const status = `<div class="fgrid">${['include_flag','exclude_reason','enh_flag','enh_date','enh_procedure','enh_reason'].map(k=>rgField(RGE[k], V)).join('')}</div>`;
+  const status = `<div class="fgrid">${['include_flag','exclude_reason'].map(k=>rgField(RGE[k], V)).join('')}</div>`;
+  const enh = `<div class="fgrid">${['enh_flag','enh_date','enh_procedure','enh_reason'].map(k=>rgField(RGE[k], V)).join('')}</div>`;
   return sectionHtml(entry.mode==='edit'?2:1, 'Identification', 'Who this eye belongs to. The patient ID must be de-identified.', `<div class="fgrid">${fieldsHtml(idFields, V, proc)}</div>`) +
     sectionHtml(entry.mode==='edit'?3:2, 'Pre-op', 'Refraction, acuity, keratometry and biometry on the day of assessment.', pre) +
     sectionHtml(entry.mode==='edit'?4:3, 'Surgery', 'What was entered into the laser, the target and the treatment settings.', surg) +
     sectionHtml(entry.mode==='edit'?5:4, 'Medication', 'Drops before, during and after surgery.', rgMedsHtml(V)) +
-    sectionHtml(entry.mode==='edit'?6:5, 'Record status', 'Whether this eye counts towards the audit.', status);
+    sectionHtml(entry.mode==='edit'?6:5, 'Record status', 'Whether this eye counts towards the audit.', status) +
+    sectionHtml(entry.mode==='edit'?7:6, 'Enhancement / retreatment', 'A second laser treatment on this eye after the first surgery. Follow-up visits after this date are left out of the analysis.', enh);
 }
 
 /* ---------- follow-up grid ---------- */
@@ -4460,6 +4470,8 @@ function saveEntry(){
   const existing = state.raw.find(x=>x.id===id);
   const original = entry.mode==='edit' ? state.raw.find(x=>x.id===entry.record) : null;
   if(entry.mode==='new' && existing) E.patient_id = 'That patient ID and eye already exist';
+  if(String(vals.study_eye_flag||'')==='Yes'){ const pidS = String(vals.patient_id||'').trim(), oth = state.raw.find(x=>x.patient===pidS && x.side!==vals.side && x!==original && truthyStudyFlag(x));
+    if(oth) E.study_eye_flag = `The ${oth.side} eye is already the study eye: one eye per patient. Set that eye to No first.`; }
   if(entry.mode==='edit'){ if(!original) E._record = 'Choose an eye'; else if(id!==entry.record && existing && existing!==original) E.patient_id = 'That patient ID and eye already exist'; }
   if(Object.keys(E).length){ renderEntry(); window.scrollTo({top:$('#gEntry').offsetTop, behavior:'smooth'}); return; }
   const src = ensureSrc();
