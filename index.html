@@ -270,7 +270,11 @@ table.fu tfoot td{border-bottom:none;text-align:center}
 .rtile{background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:12px 14px}
 .rtile .rn{font-size:26px;font-weight:700;line-height:1.1} .rtile .rl{font-size:12.5px;font-weight:600;margin-top:2px} .rtile .rs{font-size:11.5px;color:var(--muted);margin-top:2px}
 .rgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:14px} .rgrid>.card{margin:0 0 14px}
-table.rep td.barc{width:30%} table.rep .bar{display:block;height:9px;border-radius:4px;background:#B9BDC2;min-width:2px}
+table.rep td.barc{width:30%}
+table.rep tr.grp th{text-align:center;border-bottom:1px solid var(--rule);padding-bottom:2px} table.rep tr.grp th:not(:empty){background:#F1F2F3}
+table.rep tr.exc td{color:var(--muted);background:#F7F7F8} table.rep tr.tot td{border-top:2px solid var(--graphite);background:#FAFAFB}
+table.cases td,table.cases th,table.grouped td,table.grouped th{padding-left:7px;padding-right:7px} .lossb{color:var(--bad);font-weight:700}
+@media print{ table.cases{font-size:10px} @page{size:A4 landscape;margin:10mm} } table.rep .bar{display:block;height:9px;border-radius:4px;background:#B9BDC2;min-width:2px}
 @media (max-width:700px){ .rgrid{grid-template-columns:1fr} }
 @media print{ header.top,.noprint,.actions{display:none!important} body,main{background:#fff} .card{break-inside:avoid;box-shadow:none} .rgrid{grid-template-columns:1fr 1fr} a{color:inherit;text-decoration:none} }
 .qitem{border:1px solid var(--rule);border-radius:9px;padding:10px 12px;margin-bottom:10px}
@@ -4350,7 +4354,7 @@ document.addEventListener('click', async ev => {
    link to fix each item). Printable and exportable to Excel.
    Patient codes only: no HN, no names.
    ===================================================================== */
-let repF = {site:null, preset:'12m', from:'', to:'', proc:'all', dqCat:'all', dqSev:'all'};
+let repF = {site:null, preset:'12m', from:'', to:'', proc:'all', dqCat:'all', dqSev:'all', vis:'m3', grp:'surgeon', q:''};
 const REP_PRESETS = {'12m':'Last 12 months', ytd:'This year', ly:'Last year', all:'All time', custom:'Custom'};
 function repRange(){
   const t = todayISO(), y = Number(t.slice(0,4));
@@ -4475,6 +4479,115 @@ function repQuality(){
   return out.sort((a,b)=>rank[a.sev]-rank[b.sev] || String(a.p.patient_code).localeCompare(String(b.p.patient_code), undefined, {numeric:true}) || String(a.side).localeCompare(String(b.side)));
 }
 
+/* ---------------- one row per eye (case list) and groups of rows ---------------- */
+const REP_VIS = [['latest','Latest visit'], ...VISITS.map(V=>[V.k, V.en])];
+const visName = k => (REP_VIS.find(x=>x[0]===k)||['',''])[1];
+function eyeRow(e, vk){
+  const p = patientById(e.patient_id), d = e.data, today = todayISO();
+  const fu = followUps(e, today), due = fu.filter(f=>['done','dna','overdue'].includes(f.status));
+  const usable = v => v && v.data && !v.data.dna && !afterEnh(e, v);
+  let v = null;
+  if(vk==='latest'){ for(const V of [...VISITS].reverse()){ const x = visitOf(e.id, V.k); if(usable(x)){ v = x; break; } } }
+  else { const x = visitOf(e.id, vk); v = usable(x) ? x : null; }
+  const vd = v ? v.data : {}, pcd = vaToLogMAR(d.pre_cdva,'Auto'), cd = v ? vaToLogMAR(vd.cdva,'Auto') : null;
+  const post = [...new Set(visitsOf(e.id).map(x=>x.data && x.data.cx).filter(x=>x && x!=='None'))];
+  const nxt = fu.find(f=>['due','soon','later','overdue'].includes(f.status) && f.status!=='overdue') || null;
+  const se = v ? seqOf(vd.S ?? null, vd.C ?? null) : null, ud = v ? vaToLogMAR(vd.udva,'Auto') : null;
+  return {e, p, d, side: e.side || d.side, site: (siteById(e.site_id)||{}).code || '',
+    inc: (d.include_flag||'Include')!=='Exclude', age: d.age_years ?? null, sex: p.sex || '',
+    preSE: seqOf(d.pre_S ?? null, d.pre_C ?? null), tSE: d.tx_target_se ?? null,
+    v, vk: v ? (vk==='latest' ? VISITS.find(V=>V.k===v.visit_code).en : visName(vk)) : '', vdate: v ? vd.date : '', se, ud, udva: vd.udva || '', cdva: vd.cdva || '',
+    loss: cd!==null && pcd!==null ? cd - pcd : null,
+    fuDone: due.filter(f=>f.status==='done').length, fuDue: due.length, missed: fu.filter(f=>f.status==='overdue').length,
+    next: nxt ? `${nxt.en} · ${dmy(nxt.on)}` : '', intra: d.tx_intraop_cx && d.tx_intraop_cx!=='None' ? d.tx_intraop_cx : '', post, enh: d.enh_flag==='Yes'};
+}
+const repRows = () => repEyes().map(e=>eyeRow(e, repF.vis))
+  .sort((a,b)=>String(a.p.patient_code).localeCompare(String(b.p.patient_code), undefined, {numeric:true}) || String(a.side).localeCompare(String(b.side)));
+const REP_GROUPS = {surgeon:'Surgeon', procedure:'Procedure', month:'Month', quarter:'Quarter', year:'Year', site:'Hospital', device:'Device', age:'Age group', sex:'Sex', preSE:'Pre-op SE'};
+function groupKey(r, g){
+  const sd = String(r.d.surgery_date||'');
+  if(g==='surgeon') return r.d.surgeon_id || '–';
+  if(g==='procedure') return r.d.procedure || '–';
+  if(g==='month') return sd ? sd.slice(0,7) : '–';
+  if(g==='quarter') return sd ? `${sd.slice(0,4)} Q${Math.ceil(Number(sd.slice(5,7))/3)}` : '–';
+  if(g==='year') return sd ? sd.slice(0,4) : '–';
+  if(g==='site') return r.site || '–';
+  if(g==='device') return r.d.device_serial || '–';
+  if(g==='sex') return r.sex==='F' ? 'Female' : r.sex==='M' ? 'Male' : '–';
+  if(g==='age'){ const a = Number(r.age); if(r.age===null || r.age==='' || !isFinite(a)) return '–'; return a<25?'< 25':a<30?'25–29':a<35?'30–34':a<40?'35–39':a<45?'40–44':'≥ 45'; }
+  if(g==='preSE'){ const x = r.preSE; if(x===null) return '–'; return x>-3?'> −3.00 D':x>-6?'−3.00 to −5.99 D':x>-9?'−6.00 to −8.99 D':'≤ −9.00 D'; }
+  return '–';
+}
+const GROUP_ORDER = {age:['< 25','25–29','30–34','35–39','40–44','≥ 45','–'], preSE:['> −3.00 D','−3.00 to −5.99 D','−6.00 to −8.99 D','≤ −9.00 D','–']};
+const groupLabel = (k, g) => g==='month' && k!=='–' ? `${k.slice(5,7)}/${k.slice(0,4)}` : k;
+function aggRows(rows){
+  const inc = rows.filter(r=>r.inc), withV = inc.filter(r=>r.v), se = withV.map(r=>r.se).filter(x=>x!==null), ud = withV.map(r=>r.ud).filter(x=>x!==null), ls = withV.map(r=>r.loss).filter(x=>x!==null);
+  const mean = a => a.length ? a.reduce((x,y)=>x+y,0)/a.length : null;
+  const m = mean(se), sd = se.length>1 ? Math.sqrt(se.reduce((a,b)=>a+(b-m)**2,0)/(se.length-1)) : null;
+  const ages = rows.map(r=>Number(r.age)).filter(x=>isFinite(x) && x>0), pre = rows.map(r=>r.preSE).filter(x=>x!==null);
+  const vk = repF.vis, dueAt = vk==='latest' ? null : inc.map(r=>followUps(r.e).find(f=>f.k===vk)).filter(f=>f && ['done','dna','overdue'].includes(f.status));
+  return {pts: new Set(rows.map(r=>r.p.id)).size, eyes: rows.length, excl: rows.length - inc.length,
+    age: mean(ages), preSE: mean(pre), due: dueAt ? dueAt.length : null, rec: dueAt ? dueAt.filter(f=>f.status==='done').length : null,
+    nv: withV.length, mean: m, sd, nse: se.length, w50: se.filter(x=>Math.abs(x)<=0.5+1e-9).length, w100: se.filter(x=>Math.abs(x)<=1+1e-9).length,
+    nud: ud.length, u20: ud.filter(x=>x<=1e-9).length, nls: ls.length, loss2: ls.filter(x=>x>=0.2-1e-9).length,
+    intra: rows.filter(r=>r.intra).length, post: rows.filter(r=>r.post.length).length, enh: rows.filter(r=>r.enh).length};
+}
+function repGroups(){
+  const rows = repRows(), g = repF.grp, by = {};
+  rows.forEach(r=>{ const k = groupKey(r, g); (by[k] = by[k] || []).push(r); });
+  const ord = GROUP_ORDER[g];
+  const keys = Object.keys(by).sort((a,b)=> ord ? ord.indexOf(a)-ord.indexOf(b)
+    : ['month','quarter','year'].includes(g) ? a.localeCompare(b) : (a==='–') - (b==='–') || by[b].length - by[a].length || a.localeCompare(b));
+  return {rows, groups: keys.map(k=>({k, label: groupLabel(k, g), ...aggRows(by[k])})), total: aggRows(rows)};
+}
+const visToolbar = () => `<label class="small muted" for="repVis">Outcome at</label><select id="repVis">${REP_VIS.map(([k,l])=>`<option value="${k}" ${repF.vis===k?'selected':''}>${l}</option>`).join('')}</select>`;
+const sf = x => x===null||x===undefined||!isFinite(x) ? '–' : f2(x);
+function repCasesHtml(){
+  const all = repRows(), q = repF.q.trim().toLowerCase();
+  const rows = q ? all.filter(r=>[r.p.patient_code, r.d.surgeon_id, r.d.procedure, r.site].some(x=>String(x||'').toLowerCase().includes(q))) : all;
+  const showSite = isAdmin() && repSite()==='all';
+  if(!all.length) return '<div class="card empty">No eyes with a surgery in this period.</div>';
+  return `<div class="toolbar noprint" style="margin:0 0 10px">${visToolbar()}
+      <input type="search" id="repQ" placeholder="Find patient, surgeon…" value="${esc(repF.q)}" style="max-width:240px">
+      <span class="muted small">${rows.length} eye(s)${q?` of ${all.length}`:''}</span></div>
+    <div class="card"><div class="tw"><table class="rep cases"><thead>
+      <tr class="grp"><th colspan="${showSite?6:5}"></th><th colspan="4">Pre-op</th><th colspan="5">${esc(visName(repF.vis))}</th><th colspan="4"></th></tr>
+      <tr><th>Patient</th><th>Eye</th>${showSite?'<th>Hospital</th>':''}<th>Procedure</th><th>Surgery</th><th>Surgeon</th>
+      <th class="num">Age</th><th class="num">SE</th><th>UDVA</th><th>CDVA</th>
+      <th>Visit</th><th class="num">SE</th><th>UDVA</th><th>CDVA</th><th class="num" title="Change in CDVA from pre-op, in lines (+ = gain)">CDVA lines</th>
+      <th class="num" title="Visits recorded / due">Follow-up</th><th>Next visit</th><th>Events</th><th>Enh.</th></tr></thead><tbody>
+      ${rows.map(r=>`<tr class="${r.inc?'':'exc'}"><td class="mono"><a href="#/patient/${r.p.id}">${esc(r.p.patient_code)}</a></td><td>${esc(r.side)}${r.inc?'':' <span class="b n" title="Excluded from analysis">Excl.</span>'}</td>${showSite?`<td class="small">${esc(r.site)}</td>`:''}
+        <td>${esc(r.d.procedure||'')}</td><td class="nowrap">${dmy(r.d.surgery_date)}</td><td class="small">${esc(r.d.surgeon_id||'')}</td>
+        <td class="num">${r.age??'–'}</td><td class="num">${sf(r.preSE)}</td><td>${esc(r.d.pre_udva||'–')}</td><td>${esc(r.d.pre_cdva||'–')}</td>
+        <td class="small nowrap">${r.v?`${esc(r.vk)}<br><span class="muted">${dmy(r.vdate)}</span>`:'<span class="muted">–</span>'}</td><td class="num">${sf(r.se)}</td><td>${esc(r.udva||'–')}</td><td>${esc(r.cdva||'–')}</td>
+        <td class="num">${r.loss===null?'–':(()=>{ const l = Math.round(-r.loss/0.1); return `<span class="${l<=-2?'lossb':''}">${l>0?'+':''}${l}</span>`; })()}</td>
+        <td class="num">${r.fuDue?`${r.fuDone}/${r.fuDue}`:'–'}${r.missed?` <span class="b bad" title="Missed visits">${r.missed}</span>`:''}</td>
+        <td class="small nowrap">${esc(r.next)}</td><td class="small">${esc([r.intra, ...r.post].filter(Boolean).join(', '))}</td>
+        <td>${r.enh?'<span class="b warn">Yes</span>':''}</td></tr>`).join('')}
+    </tbody></table></div></div>
+    <p class="hint small">One row per eye. CDVA lines = change from pre-op (1 line = 0.1 logMAR; red = loss of 2 or more). Visits after an enhancement are not used as outcome. Excluded eyes are shown in grey (Excl.).</p>`;
+}
+function repGroupedHtml(){
+  const G = repGroups(), byVisit = repF.vis!=='latest';
+  if(!G.rows.length) return '<div class="card empty">No eyes with a surgery in this period.</div>';
+  const cells = a => `<td class="num">${a.pts}</td><td class="num">${a.eyes}</td><td class="num">${a.excl||''}</td><td class="num">${a.age===null?'–':a.age.toFixed(1)}</td><td class="num">${sf(a.preSE)}</td>
+    ${byVisit?`<td class="num">${a.due?`${pct(a.rec,a.due)} <span class="muted small">(${a.rec}/${a.due})</span>`:'–'}</td>`:''}
+    <td class="num">${a.nv||'–'}</td><td class="num">${a.mean===null?'–':`${f2(a.mean)}${a.sd===null?'':' ± '+a.sd.toFixed(2)}`}</td>
+    <td class="num">${a.nse?pct(a.w50,a.nse):'–'}</td><td class="num">${a.nse?pct(a.w100,a.nse):'–'}</td><td class="num">${a.nud?pct(a.u20,a.nud):'–'}</td>
+    <td class="num">${a.nls?a.loss2:'–'}</td><td class="num">${a.intra||''}</td><td class="num">${a.post||''}</td><td class="num">${a.enh||''}</td>`;
+  return `<div class="toolbar noprint" style="margin:0 0 10px"><label class="small muted" for="repGrp">Group by</label>
+      <select id="repGrp">${Object.entries(REP_GROUPS).filter(([k])=>k!=='site' || (isAdmin() && repSite()==='all')).map(([k,l])=>`<option value="${k}" ${repF.grp===k?'selected':''}>${l}</option>`).join('')}</select>${visToolbar()}</div>
+    <div class="card"><div class="tw"><table class="rep grouped"><thead>
+      <tr class="grp"><th colspan="6"></th><th colspan="${byVisit?7:6}">${esc(visName(repF.vis))} · included eyes</th><th colspan="3"></th></tr>
+      <tr><th>${esc(REP_GROUPS[repF.grp])}</th><th class="num">Patients</th><th class="num">Eyes</th><th class="num">Excluded</th><th class="num">Mean age</th><th class="num">Mean pre-op SE</th>
+      ${byVisit?'<th class="num">Follow-up</th>':''}<th class="num">Eyes</th><th class="num">Mean SE ± SD</th><th class="num">SE ±0.50 D</th><th class="num">SE ±1.00 D</th><th class="num">UDVA 20/20+</th><th class="num">CDVA loss ≥2</th>
+      <th class="num">Intra-op events</th><th class="num">Post-op compl.</th><th class="num">Enh.</th></tr></thead><tbody>
+      ${G.groups.map(a=>`<tr><td><b>${esc(a.label)}</b></td>${cells(a)}</tr>`).join('')}
+      <tr class="tot"><td><b>Total</b></td>${cells(G.total)}</tr>
+    </tbody></table></div></div>
+    <p class="hint small">Follow-up = recorded ÷ due at the chosen visit (window ended). Outcome columns use included eyes with that visit recorded; “Latest visit” uses each eye’s most recent visit. Intra-op events, post-op complications and enhancements count eyes.</p>`;
+}
+
 /* ---------------- page ---------------- */
 function viewReports(tab){
   const sites = isAdmin() ? S.sites : [];
@@ -4485,8 +4598,8 @@ function viewReports(tab){
     ${repF.preset==='custom'?`<input type="date" id="repFrom" value="${esc(repF.from)}" title="Surgery from"><input type="date" id="repTo" value="${esc(repF.to)}" title="Surgery to">`:''}
     <select id="repProc"><option value="all">All procedures</option>${procs.map(p=>`<option ${repF.proc===p?'selected':''}>${esc(p)}</option>`).join('')}</select>
     <button class="btn" data-act="repxlsx">Export Excel</button><button class="btn" data-act="repprint">Print / PDF</button></div>`;
-  const tabs = `<div class="seg noprint" id="repTabs">${[['summary','Summary'],['quality','Data quality']].map(([k,l])=>`<a href="#/reports/${k}" class="${tab===k?'on':''}">${l}</a>`).join('')}</div>`;
-  const body = tab==='quality' ? repQualityHtml() : repSummaryHtml();
+  const tabs = `<div class="seg noprint" id="repTabs">${[['summary','Summary'],['cases','Case list'],['grouped','Grouped'],['quality','Data quality']].map(([k,l])=>`<a href="#/reports/${k}" class="${tab===k?'on':''}">${l}</a>`).join('')}</div>`;
+  const body = tab==='quality' ? repQualityHtml() : tab==='cases' ? repCasesHtml() : tab==='grouped' ? repGroupedHtml() : repSummaryHtml();
   return `<div class="head"><div><h1>Reports</h1><div class="muted">${esc(repScopeText())} · made ${dmy(todayISO())}</div></div><span class="sp"></span>${tabs}</div>
     ${filt}<div id="repBody">${body}</div>`;
 }
@@ -4557,6 +4670,16 @@ async function repExport(){
   add('Surgeons', [['Surgeon','Procedures','Eyes','3-month due','3-month recorded','SE ±0.50 D at 3 months (eyes)','of eyes','Enhancements'],
     ...R.surgeons.map(s=>[s.name, s.procs, s.eyes, s.elig, s.done, s.w50, s.n, s.enh])], [24,16,7,12,15,26,8,13]);
   add('Complications', [['Type','Kind','Eyes'], ...Object.entries(R.intra).map(([k,v])=>[k,'Intra-op',v]), ...Object.entries(R.post).map(([k,v])=>[k,'Post-op',v])], [30,10,7]);
+  const L = repRows(), showSite = isAdmin() && repSite()==='all', r2 = x => x===null||x===undefined||!isFinite(x) ? null : Math.round(x*100)/100;
+  add('Case list', [[...(['Patient','Eye']), ...(showSite?['Hospital']:[]), 'Procedure','Surgery date','Surgeon','Age','Sex','Pre-op SE','Pre-op UDVA','Pre-op CDVA','Target SE',
+      'Outcome visit','Visit date','SE','UDVA','CDVA','CDVA change (lines)','Visits recorded','Visits due','Missed','Next visit','Intra-op event','Post-op complications','Enhancement','Analysis'],
+    ...L.map(r=>[r.p.patient_code, r.side, ...(showSite?[r.site]:[]), r.d.procedure||'', r.d.surgery_date||'', r.d.surgeon_id||'', r.age===null?null:Number(r.age), r.sex, r2(r.preSE), r.d.pre_udva||'', r.d.pre_cdva||'', r2(r.tSE===null?null:Number(r.tSE)),
+      r.vk, r.vdate||'', r2(r.se), r.udva, r.cdva, r.loss===null?null:Math.round(-r.loss/0.1), r.fuDone, r.fuDue, r.missed, r.next, r.intra, r.post.join(', '), r.enh?'Yes':'No', r.inc?'Included':'Excluded'])],
+    [12,5,...(showSite?[9]:[]),10,12,16,6,5,9,11,11,9,13,11,7,9,9,10,10,9,7,22,20,22,11,10]);
+  const G = repGroups();
+  add('Grouped', [[`Grouped by ${REP_GROUPS[repF.grp]} · outcome at ${visName(repF.vis)}`], [], [REP_GROUPS[repF.grp],'Patients','Eyes','Excluded','Mean age','Mean pre-op SE','Due at visit','Recorded at visit','Eyes with outcome','Mean SE','SD','SE ±0.50 D %','SE ±1.00 D %','UDVA 20/20+ %','CDVA loss ≥2 lines (eyes)','Intra-op events (eyes)','Post-op complications (eyes)','Enhancements'],
+    ...[...G.groups, {...G.total, label:'Total'}].map(a=>[a.label, a.pts, a.eyes, a.excl, r2(a.age), r2(a.preSE), a.due, a.rec, a.nv, r2(a.mean), r2(a.sd), pctN(a.w50,a.nse), pctN(a.w100,a.nse), pctN(a.u20,a.nud), a.nls?a.loss2:null, a.intra, a.post, a.enh])],
+    [22,9,6,9,9,13,12,15,15,9,7,12,12,13,22,20,24,13]);
   add('Data quality', [['Severity','Topic','Patient','Eye','Hospital','Item'],
     ...Q.map(x=>[{error:'Fix',warn:'Check',info:'Info'}[x.sev], DQ_CATS[x.cat], x.p.patient_code, x.side, (siteById(x.p.site_id)||{}).code||'', x.issue])], [9,16,14,5,9,70]);
   const site = repSite(), code = site==='all' ? 'All' : (siteById(site)||{}).code || '';
@@ -4571,6 +4694,8 @@ document.addEventListener('change', ev => {
   else if(t.id==='repTo'){ repF.to = t.value; render(); }
   else if(t.id==='repProc'){ repF.proc = t.value; render(); }
   else if(t.id==='dqCat'){ repF.dqCat = t.value; render(); }
+  else if(t.id==='repVis'){ repF.vis = t.value; render(); }
+  else if(t.id==='repGrp'){ repF.grp = t.value; render(); }
 });
 document.addEventListener('click', async ev => {
   const b = ev.target.closest('[data-act^="rep"],[data-dqsev]'); if(!b) return;
@@ -4578,6 +4703,8 @@ document.addEventListener('click', async ev => {
   if(b.dataset.act==='repprint') window.print();
   else if(b.dataset.act==='repxlsx'){ try{ await repExport(); }catch(e){ toast(errText(e), true); } }
 });
+document.addEventListener('input', ev => { const t = ev.target; if(!t || t.id!=='repQ') return;
+  repF.q = t.value; const pos = t.selectionStart; render().then(()=>{ const n = $('#repQ'); if(n){ n.focus(); n.setSelectionRange(pos,pos); } }); });
 /* =====================================================================
    Wiring + boot
    ===================================================================== */
