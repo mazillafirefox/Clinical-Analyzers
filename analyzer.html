@@ -3939,7 +3939,6 @@ const RG_EYE_SECTIONS = [
     {k:'tx_power_post_c', l:'Posterior center (%)', t:'int', min:1, max:200, only:'CLEAR'},
     {k:'tx_power_post_p', l:'Posterior periphery (%)', t:'int', min:1, max:200, only:'CLEAR'},
     {k:'clear_cap_thickness', l:'Cap thickness (µm)', t:'int', min:60, max:250, only:'CLEAR'},
-    {k:'clear_cap_diameter', l:'Cap diameter (mm)', t:'num', dp:2, min:5, max:10, only:'CLEAR'},
     {k:'clear_lent_thickness', l:'Lenticule thickness (µm)', t:'int', min:5, max:250, only:'CLEAR'},
     {k:'lasik_flap_type', l:'Flap type', t:'sel', opts:['','2D','3D'], only:'Z-LASIK'},
     {k:'lasik_flap_thickness', l:'Flap thickness (µm)', t:'int', min:60, max:250, only:'Z-LASIK'},
@@ -4262,7 +4261,10 @@ function rgK2Note(){
 }
 function rgRsbNote(V){
   if(V.procedure!=='CLEAR') return '';
-  return entry.auto && entry.auto.rsb ? 'Auto: pachymetry − cap − lenticule' : `Typed in · <button type="button" class="rg-link" data-rgauto="rsb">use auto</button>`;
+  if(!(entry.auto && entry.auto.rsb)) return `Typed in · <button type="button" class="rg-link" data-rgauto="rsb">calculate automatically</button>`;
+  const nv = k => { const x = parseFloat(String(V[k]??'').replace(',','.')); return isFinite(x) ? x : null; };
+  const miss = [['pre_pachy_thin','pachymetry'],['clear_cap_thickness','cap thickness'],['clear_lent_thickness','lenticule thickness']].filter(([k])=>nv(k)===null).map(x=>x[1]);
+  return miss.length ? `Auto needs ${miss.join(', ')} (lenticule thickness is on the Z8 treatment report) · or type the value` : 'Auto: thinnest pachymetry − cap − lenticule · type to change';
 }
 function rgEyeFormHtml(V){
   const E = entry.errors, proc = V.procedure || '';
@@ -4270,7 +4272,7 @@ function rgEyeFormHtml(V){
   const cell = (k, extra='') => `<td class="${E[k]?'bad':''}">${rgInput(RGE[k], V[k], extra)}${E[k]?`<span class="fe">${esc(E[k])}</span>`:''}</td>`;
   const out = (id, v) => `<td class="rg-calc" id="${id}">${v===null||v===undefined?'–':rgF2(v)}</td>`;
   const auto = (entry.txfill||'copy')!=='manual';
-  const geometry = proc==='CLEAR' ? ['clear_cap_thickness','clear_cap_diameter','clear_lent_thickness','tx_rsb']
+  const geometry = proc==='CLEAR' ? ['clear_cap_thickness','clear_lent_thickness','tx_rsb']
                  : proc==='Z-LASIK' ? ['lasik_flap_type','lasik_flap_thickness','lasik_flap_diameter','lasik_hinge_width','lasik_hinge_position','tx_rsb']
                  : ['tx_rsb'];
   const idFields = RG_ID_FIELDS.map(f=>({...f, l: f.k==='patient_id'?'Patient ID':f.l}));

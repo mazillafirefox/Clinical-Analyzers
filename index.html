@@ -310,6 +310,8 @@ table.rep .bar{display:block;height:9px;border-radius:4px;background:#B9BDC2;min
   #printRoot table.pkv th{width:30%;background:#F3F4F5;font-weight:500;border-bottom:.4pt solid #BBB;font-size:8.3pt;vertical-align:top}
   #printRoot table.pkv td{width:35%}
   #printRoot table.phd th{width:15%} #printRoot table.phd td{width:35%}
+  #printRoot table.rxt td.eye{border-right:.4pt solid #BBB;vertical-align:top;background:#F7F7F8}
+  #printRoot table.rxt tr.last td{border-bottom:.8pt solid #666} #printRoot table.rxt tr.pre td{background:#F7F7F8}
   #printRoot .sign{margin-top:22px;display:grid;grid-template-columns:1fr 1fr;gap:30px;font-size:8.5pt}
   #printRoot .sign div{border-top:.6pt solid #000;padding-top:3px}
 }
@@ -1366,7 +1368,6 @@ const EYE_SECTIONS = [
     {k:'tx_power_post_c', l:'Posterior center (%)', t:'int', min:1, max:200, only:'CLEAR'},
     {k:'tx_power_post_p', l:'Posterior periphery (%)', t:'int', min:1, max:200, only:'CLEAR'},
     {k:'clear_cap_thickness', l:'Cap thickness (µm)', t:'int', min:60, max:250, only:'CLEAR'},
-    {k:'clear_cap_diameter', l:'Cap diameter (mm)', t:'num', dp:2, min:5, max:10, only:'CLEAR'},
     {k:'clear_lent_thickness', l:'Lenticule thickness (µm)', t:'int', min:5, max:250, only:'CLEAR'},
     {k:'lasik_flap_type', l:'Flap type', t:'sel', opts:['','2D','3D'], only:'Z-LASIK'},
     {k:'lasik_flap_thickness', l:'Flap thickness (µm)', t:'int', min:60, max:250, only:'Z-LASIK'},
@@ -1390,7 +1391,7 @@ const EYE_SECTIONS = [
 ];
 const EYE_FIELDS = EYE_SECTIONS.flatMap(s=>s[1]);
 /* no longer asked in the registry; values saved earlier are kept as they are */
-const RETIRED_EYE_KEYS = ['tx_energy','tx_spot_spacing','tx_line_spacing','clear_lent_diameter'];
+const RETIRED_EYE_KEYS = ['tx_energy','tx_spot_spacing','tx_line_spacing','clear_lent_diameter','clear_cap_diameter'];
 const EF = Object.fromEntries(EYE_FIELDS.map(f=>[f.k,f]));
 let formState = {vals:null, errs:{}, key:'', auto:{}};
 
@@ -1588,7 +1589,7 @@ function viewEyeForm(pid, side){
     const d = e ? {...e.data} : {procedure:'CLEAR', tx_target_se:'0', tx_target_C:'0', include_flag:'Include', enh_flag:'No', tx_intraop_cx:'None'};
     const other = eyeOf(pid, side==='OD'?'OS':'OD');
     if(!e && other) ['procedure','surgery_date','age_years','surgeon_id','device_serial','nomogram_version',
-      'tx_optical_zone','clear_cap_thickness','clear_cap_diameter',
+      'tx_optical_zone','clear_cap_thickness',
       'tx_power_ant','tx_power_post_c','tx_power_post_p',
       'lasik_flap_type','lasik_flap_thickness','lasik_flap_diameter','lasik_hinge_width','lasik_hinge_position'].forEach(k=>{ if(other.data[k]!==undefined) d[k]=other.data[k]; });
     let meds = medsOf(e ? e.data : null);
@@ -1624,14 +1625,14 @@ function viewEyeForm(pid, side){
       : 'Add the birth year to the patient to calculate this';
     if(k==='surgeon_id') return `No surgeon list for this hospital yet · <a href="#/setup/${p.site_id}/surgeons">set up surgeons & devices</a>`;
     if(k==='study_eye_flag') return studyEyeNote(p, side, V.study_eye_flag);
-    if(k==='tx_rsb') return proc!=='CLEAR' ? '' : (A.rsb ? 'Auto: pachymetry − cap − lenticule' : `Typed in · <button class="linkbtn" data-act="autoon" data-k="rsb">use auto</button>`);
+    if(k==='tx_rsb') return rsbNote(V);
     return '';
   }
   /* refraction table cell */
   const cell = (k, extra='') => { const f=fld(k); return `<td class="${E[k]?'bad':''}">${inputHtml(f, V[k], extra)}${E[k]?`<span class="err">${esc(E[k])}</span>`:''}</td>`; };
   const auto = formState.txfill!=='manual';
   const out = (id, v) => `<td class="calc" id="${id}">${v===null||v===undefined?'–':f2(v)}</td>`;
-  const geometry = proc==='CLEAR' ? ['clear_cap_thickness','clear_cap_diameter','clear_lent_thickness','tx_rsb']
+  const geometry = proc==='CLEAR' ? ['clear_cap_thickness','clear_lent_thickness','tx_rsb']
                  : proc==='Z-LASIK' ? ['lasik_flap_type','lasik_flap_thickness','lasik_flap_diameter','lasik_hinge_width','lasik_hinge_position','tx_rsb']
                  : ['tx_rsb'];
   const nErr = Object.keys(E).length;
@@ -1709,6 +1710,14 @@ function studyEyeNote(p, side, cur){
   if(o) return `<span class="sewarn">No study eye chosen for this patient yet</span> · only needed for research analysis (one eye per patient)`;
   return 'For research analysis: one eye per patient. Leave blank for routine audit.';
 }
+/* RSB (CLEAR) = thinnest pachymetry − cap thickness − lenticule thickness; typing a value switches to manual */
+function rsbNote(V){
+  if(V.procedure!=='CLEAR') return '';
+  if(!formState.auto.rsb) return `Typed in · <button class="linkbtn" data-act="autoon" data-k="rsb">calculate automatically</button>`;
+  const miss = [['pre_pachy_thin','pachymetry'],['clear_cap_thickness','cap thickness'],['clear_lent_thickness','lenticule thickness']].filter(([k])=>numVal(V[k])===null).map(x=>x[1]);
+  return miss.length ? `Auto needs ${miss.join(', ')} (lenticule thickness is on the Z8 treatment report) · or type the value`
+    : 'Auto: thinnest pachymetry − cap − lenticule · type to change';
+}
 function lcCells(lc){
   const c = (id, v, t) => `<td class="calc" id="${id}">${v===null||v===undefined?'–':t?esc(String(v)):f2(v)}</td>`;
   return lc ? c('lc_S', lc.S)+c('lc_C', lc.C)+c('lc_A', lc.A===null?'–':lc.A, 1)+c('lc_SE', lc.SE) : c('lc_S')+c('lc_C')+c('lc_A')+c('lc_SE');
@@ -1760,6 +1769,7 @@ function wireEyeForm(){
     const d = applyAutos(V, p);
     if(formState.auto.age) setVal('age_years', V.age_years);
     if(formState.auto.rsb) setVal('tx_rsb', V.tx_rsb);
+    { const rn = $('#n_tx_rsb'); if(rn) rn.innerHTML = rsbNote(V); }
     if(formState.txfill!=='manual'){ setVal('tx_S', V.tx_S); setVal('tx_C', V.tx_C); setVal('tx_A', V.tx_A); }
     if(V.procedure==='CLEAR' && formState.nomo==='auto'){ setVal('tx_target_se', V.tx_target_se); setVal('tx_adjustment', V.tx_adjustment); setVal('nomogram_version', V.nomogram_version); }
     const np = $('#nomo'); if(np){ np.outerHTML = nomoPanel(V); const m=$('#nomomode'); if(m) m.onchange = nomoChange; }
@@ -4785,6 +4795,13 @@ function endPrint(){
   if(!printing) return;
   document.body.classList.remove('printing'); const r = $('#printRoot'); if(r) r.innerHTML = '';
   document.title = printing.title; printing = false;
+  repaintAfterPrint();
+}
+/* Chrome can leave traces of the print dialog on the sticky menu bar: force a full repaint */
+function repaintAfterPrint(){
+  const go = () => { const h = $('header.top'); document.documentElement.style.transform = 'translateZ(0)'; if(h) h.style.willChange = 'transform';
+    requestAnimationFrame(()=>{ document.documentElement.style.transform = ''; if(h) h.style.willChange = ''; window.scrollBy(0, 1); window.scrollBy(0, -1); }); };
+  requestAnimationFrame(go); setTimeout(go, 250);
 }
 window.addEventListener('beforeprint', ()=>{ if(!printing) preparePrint(); });
 window.addEventListener('afterprint', endPrint);
@@ -4860,66 +4877,89 @@ function printQuality(){
 
 /* ---------------- patient report: both eyes ---------------- */
 function printPatient(p){
-  const site = siteById(p.site_id), E = {OD: eyeOf(p.id,'OD'), OS: eyeOf(p.id,'OS')}, sides = ['OD','OS'];
+  const site = siteById(p.site_id), E = {OD: eyeOf(p.id,'OD'), OS: eyeOf(p.id,'OS')}, sides = ['OD','OS'].filter(s=>E[s]);
   const D = s => E[s] ? E[s].data : null;
   const hn = isHospitalAcct() && typeof S.hn.get(p.id)==='string' ? S.hn.get(p.id) : null;
   const cons = {given:'Given', pending:'Pending', withdrawn:'Withdrawn'}[p.consent_status] || '';
-  const refr = (S,C,A) => S===undefined||S===null||S==='' ? '' : `${f2(Number(S))} ${C===undefined||C===null||C===''?'':f2(Number(C))}${Number(C) && A!==undefined && A!==null && A!=='' ? ' × '+A+'°' : ''}`;
-  const sv = (S,C) => S===undefined||S===null||S===''||C===undefined||C===null||C==='' ? '' : f2(Number(S)+Number(C)/2);
-  /* a key-value table, OD | OS, rows shown when either eye has a value */
-  const kv = (title, rows) => { const R = rows.filter(([,f])=>sides.some(s=>{ const d=D(s); if(!d) return false; const v=f(d); return v!==''&&v!==null&&v!==undefined; }));
-    return R.length ? `<div class="keep"><h2>${title}</h2><table class="pkv"><thead><tr><th></th><th>OD (right eye)</th><th>OS (left eye)</th></tr></thead><tbody>
-      ${R.map(([l,f])=>`<tr><th>${l}</th>${sides.map(s=>{ const d=D(s); const v = d ? f(d) : ''; return `<td>${v===''||v===null||v===undefined?'<span class="muted">–</span>':v}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>` : ''; };
-  const t = k => d => d[k]===undefined||d[k]===null ? '' : esc(String(d[k]));
-  const num = (k, u='') => d => d[k]===undefined||d[k]===null||d[k]==='' ? '' : esc(String(d[k])) + u;
-  const lc = d => { const V = Object.fromEntries(Object.entries(d).map(([k,v])=>[k, v==null?'':String(v)])); const r = laserCorrection(V); return r ? `${refr(r.S, r.C, r.A)} <span class="muted">(SE ${f2(r.SE)})</span>` : ''; };
+  const has = v => v!==undefined && v!==null && v!=='';
+  const nm = v => has(v) && isFinite(Number(v)) ? Number(v) : null;
+  const D2 = v => nm(v)===null ? '–' : f2(nm(v));                    /* refraction: signed, 2 decimals */
+  const AX = v => nm(v)===null ? '–' : `${nm(v)}°`;
+  const SEv = (S,C) => nm(S)===null || nm(C)===null ? '–' : f2(nm(S)+nm(C)/2);
+  const VA = v => has(v) ? esc(String(v)) : '–';
+  const sideHead = s => `<td class="eye" rowspan="__N__"><b>${s}</b><br><span class="muted">${s==='OD'?'right':'left'}</span></td>`;
+  /* rows grouped by eye: the eye cell spans its rows */
+  const byEye = (rowsFor, cols) => sides.map(s=>{ const rs = rowsFor(D(s), E[s]).filter(Boolean); if(!rs.length) return '';
+    return rs.map((r,i)=>`<tr class="${i===rs.length-1?'last':''}">${i===0?sideHead(s).replace('__N__', rs.length):''}${r}</tr>`).join(''); }).join('');
+  const kvRows = (title, rows) => { const R = rows.filter(([,f])=>sides.some(s=>{ const v=f(D(s)); return has(v); }));
+    return R.length ? `<div class="keep"><h2>${title}</h2><table class="pkv"><thead><tr><th></th>${sides.map(s=>`<th>${s} (${s==='OD'?'right':'left'} eye)</th>`).join('')}</tr></thead><tbody>
+      ${R.map(([l,f])=>`<tr><th>${l}</th>${sides.map(s=>{ const v=f(D(s)); return `<td>${has(v)?v:'<span class="muted">–</span>'}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>` : ''; };
+  const t = k => d => has(d[k]) ? esc(String(d[k])) : '';
   const head = printHead(`Patient report · ${p.patient_code}`,
     `<table class="pkv phd" style="margin:0"><tbody><tr><th>Hospital</th><td>${esc(site?site.code+' · '+site.name:'')}</td><th>Patient code</th><td><b>${esc(p.patient_code)}</b></td></tr>
       <tr><th>Sex / born</th><td>${pe(p.sex)} · ${pe(p.birth_year)}</td><th>Consent</th><td>${esc(cons)}${p.consent_date?' · '+dmy(p.consent_date):''}</td></tr>
       ${hn?`<tr><th>HN</th><td colspan="3"><b>${esc(hn)}</b></td></tr>`:''}</tbody></table>`);
-  if(!E.OD && !E.OS) return head + '<p>No eye recorded yet.</p>';
-  const surgery = kv('Surgery', [
-    ['Procedure', t('procedure')], ['Surgery date', d=>dmy(d.surgery_date).replace('–','')], ['Age at surgery', t('age_years')], ['Surgeon', t('surgeon_id')], ['Device', t('device_serial')],
+  if(!sides.length) return head + '<p>No eye recorded yet.</p>';
+  const surgery = kvRows('Surgery', [
+    ['Procedure', t('procedure')], ['Surgery date', d=>isoOk(d.surgery_date)?dmy(d.surgery_date):''], ['Age at surgery', t('age_years')], ['Surgeon', t('surgeon_id')], ['Device', t('device_serial')],
     ['Nomogram', t('nomogram_version')], ['Study eye', d=>d.study_eye_flag==='Yes'?'Yes':''],
     ['Analysis', d=>(d.include_flag||'Include')==='Exclude' ? `Excluded${d.exclude_reason?': '+esc(d.exclude_reason):''}` : 'Included'],
     ['Enhancement', d=>d.enh_flag==='Yes' ? `Yes · ${dmy(d.enh_date)}${d.enh_procedure?' · '+esc(d.enh_procedure):''}${d.enh_reason?' · '+esc(d.enh_reason):''}` : '']]);
-  const pre = kv('Pre-op', [
-    ['Assessment date', d=>isoOk(d.pre_date)?dmy(d.pre_date):''], ['Manifest refraction', d=>refr(d.pre_S,d.pre_C,d.pre_A)], ['Manifest SE (D)', d=>sv(d.pre_S,d.pre_C)],
-    ['UDVA / CDVA', d=>d.pre_udva||d.pre_cdva ? `${pe(d.pre_udva)} / ${pe(d.pre_cdva)}` : ''],
-    ['Cycloplegic refraction', d=>refr(d.pre_cyc_S,d.pre_cyc_C,d.pre_cyc_A)], ['Cycloplegic UCVA / BCVA', d=>d.pre_cyc_udva||d.pre_cyc_cdva ? `${pe(d.pre_cyc_udva)} / ${pe(d.pre_cyc_cdva)}` : ''],
-    ['Auto-refraction', d=>refr(d.pre_ar_S,d.pre_ar_C,d.pre_ar_A)],
-    ['K1 (flat)', d=>d.pre_k1==null?'':`${fx(d.pre_k1)} D${d.pre_k1_axis!=null?' @ '+d.pre_k1_axis+'°':''}`], ['K2 (steep)', d=>d.pre_k2==null?'':`${fx(d.pre_k2)} D${d.pre_k2_axis!=null?' @ '+d.pre_k2_axis+'°':''}`],
-    ['Km (D)', d=>d.pre_km==null?'':fx(d.pre_km)], ['Pachymetry, thinnest (µm)', num('pre_pachy_thin')], ['Q-value (8 mm)', num('pre_q8')], ['WTW (mm)', d=>d.pre_wtw==null?'':fx(d.pre_wtw)],
-    ['IOP (mmHg)', d=>d.pre_iop==null?'':`${d.pre_iop}${d.pre_iop_m?' · '+esc(d.pre_iop_m):''}`], ['Notes', t('pre_comments')]]);
-  const tx = kv('Treatment', [
-    ['Entered in laser', d=>refr(d.tx_S,d.tx_C,d.tx_A)], ['Target SE (D)', d=>d.tx_target_se==null?'':f2(d.tx_target_se)],
-    ['Target cylinder', d=>d.tx_target_C ? `${f2(d.tx_target_C)}${d.tx_target_A!=null?' × '+d.tx_target_A+'°':''}` : ''], ['Nomogram adjustment (D)', d=>d.tx_adjustment==null?'':f2(d.tx_adjustment)],
-    ['Laser correction', lc], ['Optical zone (mm)', d=>d.tx_optical_zone==null?'':fx(d.tx_optical_zone)], ['Suction / treatment time (s)', d=>d.tx_suction_time!=null||d.tx_treatment_time!=null?`${pe(d.tx_suction_time)} / ${pe(d.tx_treatment_time)}`:''],
-    ['Power: anterior / post. centre / post. periphery (%)', d=>d.tx_power_ant!=null||d.tx_power_post_c!=null||d.tx_power_post_p!=null?`${pe(d.tx_power_ant)} / ${pe(d.tx_power_post_c)} / ${pe(d.tx_power_post_p)}`:''],
-    ['Cap thickness / diameter', d=>d.clear_cap_thickness!=null||d.clear_cap_diameter!=null?`${pe(d.clear_cap_thickness)} µm / ${d.clear_cap_diameter==null?'–':fx(d.clear_cap_diameter)} mm`:''],
-    ['Lenticule thickness (µm)', num('clear_lent_thickness')],
-    ['Flap', d=>d.lasik_flap_type||d.lasik_flap_thickness!=null ? `${pe(d.lasik_flap_type)} · ${pe(d.lasik_flap_thickness)} µm · ${d.lasik_flap_diameter==null?'–':fx(d.lasik_flap_diameter)} mm` : ''],
-    ['Hinge', d=>d.lasik_hinge_width!=null||d.lasik_hinge_position!=null ? `${d.lasik_hinge_width==null?'–':fx(d.lasik_hinge_width)} mm @ ${pe(d.lasik_hinge_position)}°` : ''],
-    ['Residual stromal bed (µm)', num('tx_rsb')], ['Intra-op event', d=>d.tx_intraop_cx && d.tx_intraop_cx!=='None' ? esc(d.tx_intraop_cx) : 'None'], ['Notes', t('tx_comments')]]);
+  /* pre-op refraction and visual acuity */
+  const rx = (label, S_, C_, A_, u, c) => has(S_)||has(C_)||has(u)||has(c) ? `<td>${label}</td><td class="n">${D2(S_)}</td><td class="n">${D2(C_)}</td><td class="n">${nm(C_)?AX(A_):'–'}</td><td class="n">${SEv(S_,C_)}</td><td>${VA(u)}</td><td>${VA(c)}</td>` : '';
+  const preRx = byEye(d=>[
+    rx('Manifest', d.pre_S, d.pre_C, d.pre_A, d.pre_udva, d.pre_cdva),
+    rx('Cycloplegic', d.pre_cyc_S, d.pre_cyc_C, d.pre_cyc_A, d.pre_cyc_udva, d.pre_cyc_cdva),
+    rx('Auto-refraction', d.pre_ar_S, d.pre_ar_C, d.pre_ar_A, '', '')]);
+  const thRx = `<th style="width:9%">Eye</th><th style="width:19%"></th><th class="n">Sphere (D)</th><th class="n">Cylinder (D)</th><th class="n">Axis</th><th class="n">SE (D)</th><th>UDVA / UCVA</th><th>CDVA / BCVA</th>`;
+  const preDate = sides.map(s=>isoOk(D(s).pre_date)?`${s} ${dmy(D(s).pre_date)}`:'').filter(Boolean).join(' · ');
+  const kRows = byEye(d=>{ if(!has(d.pre_k1) && !has(d.pre_k2) && !has(d.pre_km)) return [];
+    const k1 = nm(d.pre_k1), k2 = nm(d.pre_k2), km = nm(d.pre_km) ?? (k1!==null && k2!==null ? (k1+k2)/2 : null), ast = k1!==null && k2!==null ? k2-k1 : null;
+    return [`<td class="n">${k1===null?'–':k1.toFixed(2)}</td><td class="n">${AX(d.pre_k1_axis)}</td><td class="n">${k2===null?'–':k2.toFixed(2)}</td><td class="n">${AX(d.pre_k2_axis)}</td><td class="n">${km===null?'–':km.toFixed(2)}</td><td class="n">${ast===null?'–':ast.toFixed(2)+(has(d.pre_k2_axis)?' × '+d.pre_k2_axis+'°':'')}</td>
+      <td class="n">${pe(d.pre_pachy_thin)}</td><td class="n">${nm(d.pre_q8)===null?'–':nm(d.pre_q8).toFixed(2)}</td><td class="n">${nm(d.pre_wtw)===null?'–':nm(d.pre_wtw).toFixed(2)}</td><td class="n">${has(d.pre_iop)?esc(String(d.pre_iop)):'–'}</td>`]; });
+  const iopM = [...new Set(sides.map(s=>D(s).pre_iop_m).filter(Boolean))].join(', ');
+  const notesPre = sides.filter(s=>has(D(s).pre_comments)).map(s=>`<b>${s}:</b> ${esc(D(s).pre_comments)}`).join('<br>');
+  const pre = `<div class="keep"><h2>Pre-op${preDate?` <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:400">· assessed ${preDate}</span>`:''}</h2>
+      ${preRx?`<table class="rxt"><thead><tr>${thRx}</tr></thead><tbody>${preRx}</tbody></table>`:''}
+      ${kRows?`<table class="rxt"><thead><tr><th style="width:9%">Eye</th><th class="n">K1 (D)</th><th class="n">K1 axis</th><th class="n">K2 (D)</th><th class="n">K2 axis</th><th class="n">Km (D)</th><th class="n">Corneal astig. (D)</th><th class="n">Pachy (µm)</th><th class="n">Q (8 mm)</th><th class="n">WTW (mm)</th><th class="n">IOP (mmHg)</th></tr></thead><tbody>${kRows}</tbody></table>
+        ${iopM?`<div class="note">IOP method: ${esc(iopM)}. Pachymetry = thinnest point.</div>`:''}`:''}
+      ${notesPre?`<div class="note">${notesPre}</div>`:''}</div>`;
+  /* treatment: what was entered, target, adjustment, resulting laser correction */
+  const txRx = byEye(d=>{ const V = Object.fromEntries(Object.entries(d).map(([k,v])=>[k, v==null?'':String(v)])); const lc = laserCorrection(V);
+    const tC = nm(d.tx_target_C) ?? 0, tSE = nm(d.tx_target_se);
+    const r = (label, S_, C_, A_, se) => `<td>${label}</td><td class="n">${D2(S_)}</td><td class="n">${D2(C_)}</td><td class="n">${nm(C_)?AX(A_):'–'}</td><td class="n">${se}</td>`;
+    return [has(d.tx_S)||has(d.tx_C) ? r('Entered in laser', d.tx_S, d.tx_C, d.tx_A, SEv(d.tx_S, d.tx_C)) : '',
+      tSE!==null ? r('Target', tSE - tC/2, tC, d.tx_target_A, f2(tSE)) : '',
+      has(d.tx_adjustment) ? r('Nomogram adjustment', d.tx_adjustment, 0, null, f2(nm(d.tx_adjustment))) : '',
+      lc ? `<td><b>Laser correction</b></td><td class="n"><b>${f2(lc.S)}</b></td><td class="n"><b>${f2(lc.C)}</b></td><td class="n"><b>${lc.A===null?'–':lc.A+'°'}</b></td><td class="n"><b>${f2(lc.SE)}</b></td>` : '']; });
+  const params = kvRows('Treatment parameters', [
+    ['Optical zone (mm)', d=>nm(d.tx_optical_zone)===null?'':nm(d.tx_optical_zone).toFixed(2)], ['Suction / treatment time (s)', d=>has(d.tx_suction_time)||has(d.tx_treatment_time)?`${pe(d.tx_suction_time)} / ${pe(d.tx_treatment_time)}`:''],
+    ['Power: anterior / post. centre / post. periphery (%)', d=>has(d.tx_power_ant)||has(d.tx_power_post_c)||has(d.tx_power_post_p)?`${pe(d.tx_power_ant)} / ${pe(d.tx_power_post_c)} / ${pe(d.tx_power_post_p)}`:''],
+    ['Cap thickness (µm)', t('clear_cap_thickness')], ['Lenticule thickness (µm)', t('clear_lent_thickness')],
+    ['Flap', d=>d.lasik_flap_type||has(d.lasik_flap_thickness) ? `${pe(d.lasik_flap_type)} · ${pe(d.lasik_flap_thickness)} µm · ${nm(d.lasik_flap_diameter)===null?'–':nm(d.lasik_flap_diameter).toFixed(2)} mm` : ''],
+    ['Hinge', d=>has(d.lasik_hinge_width)||has(d.lasik_hinge_position) ? `${nm(d.lasik_hinge_width)===null?'–':nm(d.lasik_hinge_width).toFixed(2)} mm @ ${pe(d.lasik_hinge_position)}°` : ''],
+    ['Residual stromal bed (µm)', t('tx_rsb')], ['Intra-op event', d=>d.tx_intraop_cx && d.tx_intraop_cx!=='None' ? esc(d.tx_intraop_cx) : 'None'], ['Notes', t('tx_comments')]]);
+  const tx = (txRx ? `<div class="keep"><h2>Treatment</h2><table class="rxt"><thead><tr><th style="width:9%">Eye</th><th style="width:25%"></th><th class="n">Sphere (D)</th><th class="n">Cylinder (D)</th><th class="n">Axis</th><th class="n">SE (D)</th></tr></thead><tbody>${txRx}</tbody></table>
+      <div class="note">Laser correction = entered − target + nomogram adjustment (compare with “Total Correction” on the laser).</div></div>` : '') + params;
   /* medication */
   const stageL = Object.fromEntries(MED_STAGES.map(x=>[x[0], x[1]])), grpL = Object.fromEntries(MED_GROUPS);
-  const medRows = sides.flatMap(s=>D(s) ? medsOf(D(s)).map(m=>({s, m})) : []);
   const dose = m => m.stage==='intra' ? '' : [m.times?`${m.times}× / day`:'', m.dur?`${m.dur} ${m.unit}${Number(m.dur)>1?'s':''}`:''].filter(Boolean).join(' · ');
-  const meds = medRows.length ? `<div class="keep"><h2>Medication</h2><table><thead><tr><th style="width:6%">Eye</th><th style="width:10%">Stage</th><th>Drug</th><th style="width:20%">Group</th><th style="width:18%">Dosage</th><th style="width:16%">Note</th></tr></thead><tbody>
-      ${medRows.map(({s,m})=>`<tr><td>${s}</td><td>${stageL[m.stage]||esc(m.stage)}</td><td class="w">${esc(medName(m))}</td><td class="w">${esc(grpL[m.grp]||'')}</td><td class="w">${dose(m)}</td><td class="w">${esc(m.note||'')}</td></tr>`).join('')}</tbody></table></div>` : '';
-  /* follow-up, one table per eye */
+  const medRows = byEye(d=>medsOf(d).map(m=>`<td>${stageL[m.stage]||esc(m.stage)}</td><td class="w">${esc(medName(m))}</td><td class="w">${esc(grpL[m.grp]||'')}</td><td class="w">${dose(m)}</td><td class="w">${esc(m.note||'')}</td>`));
+  const meds = medRows ? `<div class="keep"><h2>Medication</h2><table class="rxt"><thead><tr><th style="width:9%">Eye</th><th style="width:10%">Stage</th><th>Drug</th><th style="width:19%">Group</th><th style="width:17%">Dosage</th><th style="width:15%">Note</th></tr></thead><tbody>${medRows}</tbody></table></div>` : '';
+  /* follow-up: one table per eye, refraction split into columns */
   const today = todayISO();
-  const fuTable = s => { const e = E[s]; if(!e) return '';
+  const fuTable = s => { const e = E[s], d0 = e.data;
     const rows = followUps(e, today).map(f=>{ const v = f.visit, d = v && v.data || {};
-      if(f.status==='dna') return `<tr><td>${f.en}</td><td colspan="9" class="muted w">Did not attend (window ${dmy(f.from)} – ${dmy(f.to)})</td></tr>`;
-      if(!v) return `<tr><td>${f.en}</td><td colspan="9" class="muted w">${f.status==='overdue'?`<span class="red">Not recorded</span> · window ended ${dmy(f.to)}`:`Planned ${dmy(f.on)} (window ${dmy(f.from)} – ${dmy(f.to)})`}</td></tr>`;
-      const day = isoOk(d.date) && e.data.surgery_date ? daysBetween(e.data.surgery_date, d.date) : '';
-      return `<tr><td>${f.en}</td><td>${dmy(d.date)}</td><td class="n">${day}</td><td>${refr(d.S,d.C,d.A)||'–'}</td><td class="n">${sv(d.S,d.C)||'–'}</td><td>${pe(d.udva)}</td><td>${pe(d.cdva)}</td>
-        <td>${d.ou_udva||d.ou_cdva?`${pe(d.ou_udva)} / ${pe(d.ou_cdva)}`:'–'}</td><td>${d.iop==null||d.iop===''?'–':esc(String(d.iop))}</td><td class="w">${d.cx&&d.cx!=='None'?esc(d.cx):''}${d.comments?`${d.cx&&d.cx!=='None'?'<br>':''}<span class="muted">${esc(d.comments)}</span>`:''}</td></tr>`; }).join('');
-    return `<div class="keep"><h3>${s} · ${s==='OD'?'right':'left'} eye${e.data.enh_flag==='Yes'&&isoOk(e.data.enh_date)?` <span class="muted">(enhancement ${dmy(e.data.enh_date)})</span>`:''}</h3>
-      <table><thead><tr><th style="width:10%">Visit</th><th style="width:10%">Date</th><th class="n" style="width:5%">Day</th><th style="width:17%">Refraction</th><th class="n" style="width:6%">SE</th><th style="width:7%">UDVA</th><th style="width:7%">CDVA</th><th style="width:10%">OU UDVA / CDVA</th><th style="width:5%">IOP</th><th>Complication / notes</th></tr></thead>
-      <tbody><tr><td>Pre-op</td><td>${isoOk(e.data.pre_date)?dmy(e.data.pre_date):'–'}</td><td></td><td>${refr(e.data.pre_S,e.data.pre_C,e.data.pre_A)||'–'}</td><td class="n">${sv(e.data.pre_S,e.data.pre_C)||'–'}</td><td>${pe(e.data.pre_udva)}</td><td>${pe(e.data.pre_cdva)}</td><td>–</td><td>${e.data.pre_iop==null?'–':esc(String(e.data.pre_iop))}</td><td></td></tr>${rows}</tbody></table></div>`; };
-  return head + surgery + pre + tx + meds + `<h2>Follow-up</h2>` + fuTable('OD') + fuTable('OS') +
+      if(f.status==='dna') return `<tr><td>${f.en}</td><td colspan="11" class="muted w">Did not attend (window ${dmy(f.from)} – ${dmy(f.to)})</td></tr>`;
+      if(!v) return `<tr><td>${f.en}</td><td colspan="11" class="muted w">${f.status==='overdue'?`<span class="red">Not recorded</span> · window ended ${dmy(f.to)}`:`Planned ${dmy(f.on)} (window ${dmy(f.from)} – ${dmy(f.to)})`}</td></tr>`;
+      const day = isoOk(d.date) && d0.surgery_date ? daysBetween(d0.surgery_date, d.date) : '';
+      const note = [d.cx && d.cx!=='None' ? esc(d.cx) : '', d.comments ? `<span class="muted">${esc(d.comments)}</span>` : ''].filter(Boolean).join('<br>');
+      return `<tr><td>${f.en}</td><td>${dmy(d.date)}</td><td class="n">${day}</td><td class="n">${D2(d.S)}</td><td class="n">${D2(d.C)}</td><td class="n">${nm(d.C)?AX(d.A):'–'}</td><td class="n">${SEv(d.S,d.C)}</td>
+        <td>${VA(d.udva)}</td><td>${VA(d.cdva)}</td><td>${has(d.ou_udva)||has(d.ou_cdva)?`${VA(d.ou_udva)} / ${VA(d.ou_cdva)}`:'–'}</td><td class="n">${has(d.iop)?esc(String(d.iop)):'–'}</td><td class="w">${note}</td></tr>`; }).join('');
+    return `<div class="keep"><h3>${s} · ${s==='OD'?'right':'left'} eye · ${esc(d0.procedure||'')} ${isoOk(d0.surgery_date)?dmy(d0.surgery_date):''}${d0.enh_flag==='Yes'&&isoOk(d0.enh_date)?` <span class="muted">(enhancement ${dmy(d0.enh_date)})</span>`:''}</h3>
+      <table class="rxt"><thead><tr><th style="width:9%">Visit</th><th style="width:9%">Date</th><th class="n" style="width:4%">Day</th><th class="n">Sph</th><th class="n">Cyl</th><th class="n">Axis</th><th class="n">SE</th><th>UDVA</th><th>CDVA</th><th>OU UDVA / CDVA</th><th class="n">IOP</th><th style="width:22%">Complication / notes</th></tr></thead>
+      <tbody><tr class="pre"><td>Pre-op</td><td>${isoOk(d0.pre_date)?dmy(d0.pre_date):'–'}</td><td></td><td class="n">${D2(d0.pre_S)}</td><td class="n">${D2(d0.pre_C)}</td><td class="n">${nm(d0.pre_C)?AX(d0.pre_A):'–'}</td><td class="n">${SEv(d0.pre_S,d0.pre_C)}</td><td>${VA(d0.pre_udva)}</td><td>${VA(d0.pre_cdva)}</td><td>–</td><td class="n">${has(d0.pre_iop)?esc(String(d0.pre_iop)):'–'}</td><td></td></tr>${rows}</tbody></table></div>`; };
+  return head + surgery + pre + tx + meds + `<h2>Follow-up</h2>` + sides.map(fuTable).join('') +
     `<div class="note">Refraction in minus-cylinder form. SE = sphere + cylinder ÷ 2. Day = days after surgery.</div>
     <div class="sign"><div>Examined by</div><div>Date</div></div>`;
 }
