@@ -3794,6 +3794,91 @@ async function makeBackup(prefix='ziemer_backup'){
   return r.data;
 }
 
+/* ---------- full backup: the data plus every image and document, in one .zip ---------- */
+async function zipLib(){ if(!window.fflate) await loadScript('vendor/fflate.min.js'); return window.fflate; }
+const FILE_EXT = {'application/pdf':'pdf','image/jpeg':'jpg','image/png':'png','application/dicom':'dcm','text/csv':'csv'};
+const extOf = (mime, path) => FILE_EXT[mime] || (/\.([a-z0-9]{1,5})$/i.exec(path||'')||[])[1] || 'bin';
+async function allAttachments(){
+  const out = [];
+  for(let from = 0; ; from += 1000){
+    const r = await S.sb.from('attachments').select('*').is('deleted_at', null).order('uploaded_at').range(from, from + 999);
+    if(r.error) throw r.error; out.push(...r.data); if(r.data.length < 1000) break;
+  }
+  return out;
+}
+async function tryBytes(path){ try{ return new Uint8Array(await fetchBytes(path)); }catch(_){ return null; } }
+async function pool(items, n, fn){ let i = 0; await Promise.all(Array.from({length:Math.min(n, items.length)}, async () => { while(i < items.length){ const k = i++; await fn(items[k], k); } })); }
+async function makeFullBackup(progress){
+  const Z = await zipLib();
+  const r = await S.sb.rpc('admin_backup'); if(r.error) throw r.error;
+  const data = r.data, atts = await allAttachments(), files = {}, manifest = [], missing = [];
+  let done = 0, bytes = 0;
+  progress(`Files 0 / ${atts.length}…`);
+  await pool(atts, 4, async a => {
+    const p = patientById(a.patient_id), site = siteById(a.site_id), eye = a.eye_id ? S.eyes.find(e=>e.id===a.eye_id) : null;
+    const side = eye ? (eye.side || eye.data.side) : null;
+    const b = p && site ? await tryBytes(a.storage_path) : null;
+    if(!b){ missing.push(a.storage_path.split('/').slice(1).join('/')); }
+    else{
+      const name = `files/${site.code}/${p.patient_code}/${side||'patient'}_${a.visit_code||'none'}_${a.id.slice(0,8)}.${extOf(a.mime, a.storage_path)}`;
+      files[name] = [b, {level:0}]; bytes += b.byteLength;
+      const t = /^(image|application\/(pdf|dicom))/.test(a.mime) ? await tryBytes(thumbPath(a.storage_path)) : null;
+      if(t) files[name + '.thumb.jpg'] = [t, {level:0}];
+      manifest.push({file:name, thumb: t ? name + '.thumb.jpg' : null, site:site.code, patient:p.patient_code, side, visit:a.visit_code,
+        modality:a.modality, mime:a.mime, size:a.size_bytes, sha256:a.sha256, taken_at:a.taken_at, note:a.note, uploaded_at:a.uploaded_at});
+    }
+    progress(`Files ${++done} / ${atts.length} · ${kb(bytes)}…`);
+  });
+  data.files = manifest.sort((x,y)=>x.file.localeCompare(y.file));
+  data.files_not_included = missing.length;
+  if(missing.length) data.files_missing = missing;
+  progress('Making the .zip…');
+  files['backup.json'] = Z.strToU8(JSON.stringify(data, null, 1));
+  files['README.txt'] = Z.strToU8(`Ziemer Clinical Data — full backup, made ${new Date().toLocaleString()}\n\n`
+    + `backup.json  every hospital, patient, eye and visit (the HN only in encrypted form)\n`
+    + `files/       ${manifest.length} image(s) and document(s), by hospital and patient code\n\n`
+    + `Restore it under Admin › Backup & import › Restore from a backup (choose this .zip).\nIt contains clinical data: keep it somewhere safe.\n`);
+  const zip = Z.zipSync(files);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([zip], {type:'application/zip'}));
+  a.download = `ziemer_full_backup_${stamp()}.zip`; document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+  await lastBackup();
+  return {files: manifest.length, missing: missing.length, bytes: zip.byteLength};
+}
+/* the files of a .zip backup that are not in the system yet (same patient, same content) */
+async function filesToRestore(R){
+  const man = (R.data.files||[]), have = new Set();
+  const atts = await allAttachments();
+  atts.forEach(a => { const p = patientById(a.patient_id), s = siteById(a.site_id); if(p && s) have.add(`${s.code}|${p.patient_code}|${a.sha256}`); });
+  const todo = [], here = [], broken = [];
+  man.forEach(f => { if(!R.zip[f.file]) broken.push(f); else if(have.has(`${f.site}|${f.patient}|${f.sha256}`)) here.push(f); else todo.push(f); });
+  return {todo, here, broken};
+}
+async function restoreFiles(R, progress){
+  const F = R.files; let ok = 0; const bad = [];
+  for(const [i, f] of F.todo.entries()){
+    progress(`Files ${i+1} / ${F.todo.length}…`);
+    try{
+      const site = S.sites.find(s=>s.code===f.site), p = site && S.patients.find(x=>x.site_id===site.id && x.patient_code===f.patient);
+      if(!p) throw new Error('patient not found');
+      const eye = f.side ? S.eyes.find(e=>e.patient_id===p.id && (e.side||e.data.side)===f.side) : null;
+      const b = R.zip[f.file];
+      if(await sha256Hex(b) !== f.sha256) throw new Error('the file in the .zip is damaged');
+      const path = `${site.id}/${p.patient_code}/${eye?f.side:'patient'}/${eye?(f.visit||'none'):'none'}/${uuid4()}.${extOf(f.mime, f.file)}`;
+      const ins = await S.sb.from('attachments').insert({site_id:site.id, patient_id:p.id, eye_id:eye?eye.id:null, visit_code:eye?f.visit:null,
+        modality:f.modality, storage_path:path, mime:f.mime, size_bytes:b.byteLength, sha256:f.sha256, taken_at:f.taken_at||null,
+        note:f.note||null, deidentified_ok:true, ...(f.uploaded_at?{uploaded_at:f.uploaded_at}:{})}).select().single();
+      if(ins.error){ if(ins.error.code==='23505') continue; throw ins.error; }
+      const up = await S.sb.storage.from(BUCKET).upload(path, new Blob([b], {type:f.mime}), {contentType:f.mime, upsert:false});
+      if(up.error){ await S.sb.from('attachments').update({deleted_at:new Date().toISOString(), note:'upload failed'}).eq('id', ins.data.id); throw up.error; }
+      if(f.thumb && R.zip[f.thumb]) await S.sb.storage.from(BUCKET).upload(thumbPath(path), new Blob([R.zip[f.thumb]], {type:'image/jpeg'}), {contentType:'image/jpeg', upsert:false});
+      ok++;
+    }catch(e){ bad.push(`${f.patient} ${f.side||''} ${f.modality}: ${errText(e)}`); }
+  }
+  S.thumbs && S.thumbs.clear();
+  return {ok, bad};
+}
+
 const countTxt = c => {
   const part = (n, u, w) => { const a = c[n+'_new']||0, b = c[n+'_updated']||0; return `<tr><td>${w}</td><td class="num">${a}</td><td class="num">${b}</td>${c.mode==='replace'?`<td class="num">${n==='sites'?'–':(c[n+'_deleted']||0)}</td>`:''}</tr>`; };
   return `<div class="tw"><table><thead><tr><th></th><th>New</th><th>Updated</th>${c.mode==='replace'?'<th>Deleted</th>':''}</tr></thead><tbody>
@@ -3829,10 +3914,12 @@ async function viewBackup(tabs){
     <div class="card"><h2>Backup</h2>
       <p>Downloads one file with every hospital, patient, eye and follow-up visit (now ${nP} patient${nP===1?'':'s'} · ${nE} eye${nE===1?'':'s'} · ${nV} visit${nV===1?'':'s'}) and the hospital lists.
         The HN is inside only in encrypted form: it can be restored into this system, and no one can read it from the file.
-        Images and documents are <b>not</b> in the backup.</p>
+        The <b>.json</b> file holds the records only; the <b>.zip</b> also holds every image and document (larger, takes longer).</p>
       <p class="muted small">Last backup: ${L?`${esc(dtShort(L.at))} (${daysSince(L.at)} day${daysSince(L.at)===1?'':'s'} ago)`:'never'}.
         Make one at least once a week and keep the files somewhere safe (they contain clinical data).</p>
-      <div class="actions" style="justify-content:flex-start"><button class="btn pri" data-act="bkdownload">Download backup (.json)</button></div></div>
+      <div class="actions" style="justify-content:flex-start"><button class="btn pri" data-act="bkdownload">Download backup (.json)</button>
+        <button class="btn" data-act="bkfull">Download full backup with files (.zip)</button></div>
+      <p class="hint small" id="bkfullMsg" style="margin-bottom:0">Accounts and passwords are not in either file (Supabase keeps them); after a restore into a new project, invite the users again.</p></div>
 
     <div class="card" style="margin-top:16px" id="autoBk"><h2>Automatic backups</h2>
       <p>Every day the system keeps a copy of all records inside the database — at night, and in any case at the first sign-in of the day.
@@ -3842,9 +3929,10 @@ async function viewBackup(tabs){
       <div class="actions" style="justify-content:flex-start"><button class="btn" data-act="abnow">Make a copy now</button></div></div>
 
     <div class="card" style="margin-top:16px"><h2>Restore from a backup</h2>
-      <p>Choose a backup file. You see what would change before anything is written; a backup of the current data is downloaded first, then the restore runs as one step (all or nothing).</p>
+      <p>Choose a backup file (.json, or a full backup .zip). You see what would change before anything is written; a backup of the current data is downloaded first, then the records are restored as one step (all or nothing).
+        From a .zip, the images and documents that are not in the system yet are put back afterwards; files already here are never duplicated or removed.</p>
       <div class="form" style="grid-template-columns:1fr">
-        <div class="f"><label for="bkFile">Backup file (.json)</label><input type="file" id="bkFile" accept=".json,application/json"></div>
+        <div class="f"><label for="bkFile">Backup file (.json or .zip)</label><input type="file" id="bkFile" accept=".json,.zip,application/json,application/zip"></div>
         <div class="f"><label>What to do with records that are <b>not</b> in the backup</label>
           <label class="chk" style="text-transform:none;letter-spacing:0;font-size:14px;font-weight:400;color:inherit"><input type="radio" name="bkMode" value="merge" ${!R||R.mode!=='replace'?'checked':''}> Keep them — restore only what is in the file (safe)</label>
           <label class="chk" style="text-transform:none;letter-spacing:0;font-size:14px;font-weight:400;color:inherit"><input type="radio" name="bkMode" value="replace" ${R&&R.mode==='replace'?'checked':''}> Delete them — make the database exactly like the backup</label></div>
@@ -3869,6 +3957,8 @@ function restorePreviewHtml(){
   const b = R.data;
   return `<div class="banner info" style="margin-top:12px"><b>${esc(R.name)}</b> · made ${esc(dtShort(b.created_at))} · ${b.patients.length} patients · ${b.eyes.length} eyes · ${b.visits.length} visits</div>
     ${countTxt({...R.prev, mode:R.mode})}
+    ${R.files?`<p class="small">Images &amp; documents: <b>${R.files.todo.length}</b> to put back${R.files.here.length?`, ${R.files.here.length} already here (skipped)`:''}${R.files.broken.length?`, <b style="color:var(--bad)">${R.files.broken.length} missing from the .zip</b>`:''}.</p>`:''}
+    ${b.files_not_included&&R.zip?`<p class="small muted">${b.files_not_included} file(s) could not be read when this backup was made and are not in it.</p>`:''}
     ${R.mode==='replace'?`<div class="banner warn">“Delete them” removes ${R.prev.patients_deleted||0} patient(s), ${R.prev.eyes_deleted||0} eye(s) and ${R.prev.visits_deleted||0} visit(s) that were added after this backup.</div>`:''}
     <div class="actions" style="justify-content:flex-start"><button class="btn pri" data-act="bkrestore">Restore now</button><button class="btn" data-act="bkcancel">Cancel</button></div>`;
 }
@@ -3877,12 +3967,20 @@ async function restorePreview(){
   R.prev = null; $('#bkPrev').innerHTML = restorePreviewHtml();
   const r = await S.sb.rpc('admin_restore_preview', {p:R.data, p_mode:R.mode});
   if(r.error){ R.err = errText(r.error); } else R.prev = r.data;
+  if(!R.err && R.zip){ try{ R.files = await filesToRestore(R); }catch(e){ R.err = errText(e); } }
   $('#bkPrev').innerHTML = restorePreviewHtml();
 }
 async function readBackupFile(f){
   BK.restore = {name:f.name, mode:($('input[name=bkMode]:checked')||{}).value||'merge'};
   try{
-    const data = JSON.parse(await f.text());
+    const buf = new Uint8Array(await f.arrayBuffer());
+    let data;
+    if(buf[0]===0x50 && buf[1]===0x4B){                         /* PK: a full backup .zip */
+      const Z = await zipLib(); let all;
+      try{ all = Z.unzipSync(buf); }catch(_){ throw new Error('The .zip file could not be opened (damaged or incomplete download).'); }
+      if(!all['backup.json']) throw new Error('This .zip is not a Ziemer Clinical Data full backup (no backup.json inside).');
+      data = JSON.parse(Z.strFromU8(all['backup.json'])); delete all['backup.json']; BK.restore.zip = all;
+    } else data = JSON.parse(new TextDecoder().decode(buf));
     if(!data || data.format!=='ziemer-clinical-data-backup' || !Array.isArray(data.patients)) throw new Error('This is not a Ziemer Clinical Data backup file.');
     BK.restore.data = data;
   }catch(e){ BK.restore.err = e instanceof SyntaxError ? 'The file is not a backup (.json) file.' : errText(e); }
@@ -3900,8 +3998,15 @@ async function runRestore(b){
     await makeBackup('ziemer_before_restore');
     const r = await S.sb.rpc('admin_restore', {p:R.data, p_mode:R.mode});
     if(r.error) throw r.error;
-    BK.restore = null; await loadAll();
-    toast(`Restored: ${r.data.patients_new+r.data.patients_updated} patients · ${r.data.eyes_new+r.data.eyes_updated} eyes · ${r.data.visits_new+r.data.visits_updated} visits`);
+    await loadAll();
+    let ftxt = '';
+    if(R.zip && R.files && R.files.todo.length){
+      const fr = await restoreFiles(R, t => { b.innerHTML = `<span class="spin"></span> ${esc(t)}`; });
+      ftxt = ` · ${fr.ok} file(s)` + (fr.bad.length ? ` — ${fr.bad.length} file(s) not restored: ${fr.bad.slice(0,3).join('; ')}` : '');
+      if(fr.bad.length) console.warn('Files not restored', fr.bad);
+    }
+    BK.restore = null;
+    toast(`Restored: ${r.data.patients_new+r.data.patients_updated} patients · ${r.data.eyes_new+r.data.eyes_updated} eyes · ${r.data.visits_new+r.data.visits_updated} visits${ftxt}`, /not restored/.test(ftxt));
     render();
   }catch(e){ toast(errText(e), true); b.disabled = false; b.textContent = 'Restore now'; }
 }
@@ -4035,6 +4140,10 @@ document.addEventListener('click', async ev => {
   const a = b.dataset.act;
   try{
     if(a==='bkdownload'){ b.disabled = true; await makeBackup(); toast('Backup downloaded'); render(); }
+    else if(a==='bkfull'){ b.disabled = true; const t0 = b.textContent;
+      try{ const r = await makeFullBackup(t => { b.innerHTML = `<span class="spin"></span> ${esc(t)}`; });
+        toast(`Full backup downloaded: ${r.files} file(s) · ${kb(r.bytes)}` + (r.missing ? ` — ${r.missing} file(s) could not be read` : ''), !!r.missing); render(); }
+      catch(e){ b.disabled = false; b.textContent = t0; throw e; } }
     else if(a==='bkrestore') await runRestore(b);
     else if(a==='bkcancel'){ BK.restore = null; render(); }
     else if(a==='abnow'){ b.disabled = true; const r = await S.sb.rpc('admin_auto_backup_now'); if(r.error) throw r.error; toast('Copy made'); render(); }
@@ -5374,7 +5483,9 @@ const HELP = [
       <li><b>ดาวน์โหลด backup</b> อย่างน้อยสัปดาห์ละครั้งและเก็บไว้นอกระบบ เพราะสำเนาอัตโนมัติอยู่ใน Supabase project เดียวกัน ไฟล์มีข้อมูลทางคลินิก ต้องเก็บในที่ปลอดภัย HN ในไฟล์ถูกเข้ารหัส</li>
       <li><b>กู้คืน</b>: ดูสิ่งที่จะเปลี่ยนก่อนทุกครั้ง ระบบดาวน์โหลด backup ของข้อมูลปัจจุบันให้ก่อน และทำทั้งหมดในขั้นตอนเดียว</li>
       <li><b>นำเข้า Excel</b> รูปแบบ Analyzer: เพิ่มและอัปเดตข้อมูล ค่าว่างในไฟล์ไม่ลบค่าที่มีอยู่</li>
-      <li>ภาพและเอกสารไม่อยู่ใน backup</li></ul>`],
+      <li><b>สองแบบ</b>: ไฟล์ .json มีเฉพาะข้อมูล ส่วน <b>Download full backup (.zip)</b> รวมภาพและเอกสารแนบทั้งหมดด้วย (ไฟล์ใหญ่กว่าและใช้เวลานานกว่า) ควรดาวน์โหลด .zip เก็บไว้เป็นระยะ สำเนาอัตโนมัติในฐานข้อมูลมีเฉพาะข้อมูล ไม่มีภาพ</li>
+      <li>กู้คืนจาก .zip: ระบบใส่ภาพและเอกสารที่ยังไม่มีในระบบกลับเข้าคนไข้และตาเดิม ไฟล์ที่มีอยู่แล้ว (เนื้อหาเดียวกัน) จะข้าม ไม่ซ้ำและไม่ลบ</li>
+      <li>บัญชีผู้ใช้และรหัสผ่านไม่อยู่ใน backup ทั้งสองแบบ ถ้ากู้คืนไปยัง Supabase project ใหม่ต้องเชิญผู้ใช้ใหม่ และ HN จะกู้คืนได้เฉพาะ project เดิม</li></ul>`],
   ['security', 'ความปลอดภัย', `
     <ul><li>ระบบออกจากระบบอัตโนมัติเมื่อไม่ได้ใช้งาน (admin ตั้งเวลาได้ ค่าเริ่มต้น 30 นาที) จะมีกล่องเตือน 1 นาทีก่อน</li>
       <li>เปลี่ยนรหัสผ่านได้ที่ Account ลืมรหัสผ่านกด <i>Forgot password?</i> ที่หน้า Sign in</li>
