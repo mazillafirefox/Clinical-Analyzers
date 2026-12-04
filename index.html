@@ -1148,16 +1148,16 @@ function viewFollowup(){
     }
   }
   const d14 = addDays(todayISO(), 14), in14 = x => x.f.status==='soon' || x.f.status==='open' || (x.f.status==='booked' && x.f.appt <= d14);
-  const shown = items.filter(x=> fuFilter==='all' || (fuFilter==='action' ? ['due','open','soon'].includes(x.f.status) : fuFilter==='soon' ? in14(x) : x.f.status===fuFilter))
+  const shown = items.filter(x=> fuFilter==='all' || (fuFilter==='action' ? (x.f.status==='due' || in14(x)) : fuFilter==='soon' ? in14(x) : x.f.status===fuFilter))
     .sort((a,b)=>String(a.p.patient_code).localeCompare(String(b.p.patient_code), undefined, {numeric:true}) || String(a.e.side).localeCompare(String(b.e.side))
                  || VISITS.findIndex(v=>v.k===a.f.k) - VISITS.findIndex(v=>v.k===b.f.k));   /* same order as Patients */
   const n = s => items.filter(x=>x.f.status===s).length;
   const nDna = S.eyes.filter(e=>!(isAdmin() && S.siteFilter!=='all' && e.site_id!==S.siteFilter)).reduce((k,e)=>k+followUps(e).filter(f=>f.status==='dna').length, 0);
   return `<div class="head"><div><h1>Follow-up</h1><div class="muted">The appointment is the planned day after surgery (1 Week = day 7). The grey line under it is the window in which the visit still counts in the Outcomes Analyzer: the planned day ±25% (at least ±2 days), e.g. 1 Week = day 5–9.
-      <b>Due now</b> from the appointment day to the end of the window · <b>Window open</b> the visit already counts, the appointment day is still ahead · <b>Booked</b> a date was agreed with the patient (<i>Set date</i>); not missed before that day · <b>Missed</b> the window has ended.</div></div><span class="sp"></span>
+      <b>Due now</b> from the appointment day to the end of the window · <b>Window open</b> the visit already counts, the appointment day is still ahead · <b>Booked</b> a date was agreed with the patient (<i>Set date</i>); not missed before that day, shown in To do from 14 days before, Due now on the day · <b>Missed</b> the window has ended.</div></div><span class="sp"></span>
     <div class="toolbar">${isAdmin()?`<select id="siteFilter"><option value="all">All hospitals</option>${S.sites.map(s=>`<option value="${s.id}" ${S.siteFilter===s.id?'selected':''}>${esc(s.code)}</option>`).join('')}</select>`:''}
     ${nDna?`<span class="muted small" title="Visits marked did not attend">${nDna} did not attend</span>`:''}
-    <div class="seg" id="fuSeg">${[['action',`To do (${n('due')+n('open')+n('soon')})`],['due',`Due now (${n('due')})`],['soon',`Next 14 days (${items.filter(in14).length})`],['booked',`Booked (${n('booked')})`],['overdue',`Missed (${n('overdue')})`]]
+    <div class="seg" id="fuSeg">${[['action',`To do (${n('due')+items.filter(in14).length})`],['due',`Due now (${n('due')})`],['soon',`Next 14 days (${items.filter(in14).length})`],['booked',`Booked (${n('booked')})`],['overdue',`Missed (${n('overdue')})`]]
       .map(([k,l])=>`<button data-fu="${k}" class="${fuFilter===k?'on':''}">${l}</button>`).join('')}</div></div></div>
     ${shown.length?`<div class="tw"><table><thead><tr><th>Status</th><th>Patient</th><th>Eye</th><th>Procedure</th><th>Surgery</th><th>Next visit</th><th title="Planned date; the grey line is the window in which the visit still counts in the Outcomes Analyzer (planned day ±25%, at least ±2 days)">Appointment</th><th></th></tr></thead><tbody>
     ${shown.map(({p,e,f})=>`<tr><td>${STATUS_BADGE[f.status]}</td><td class="mono"><a href="#/patient/${p.id}">${esc(p.patient_code)}</a></td><td>${esc(e.data.side)}</td>
@@ -5526,7 +5526,7 @@ const HELP = [
     <ul><li><b>Appointment</b> = วันผ่าตัด + จำนวนวันของนัด (1 Week = วันที่ 7) ป้ายบอกว่าอีกกี่วัน (Today, Tomorrow, in 3 days, 2 days ago)</li>
       <li><b>Window</b> (บรรทัดสีเทา) = ช่วงที่ visit ยังถูกนับใน Analyzer: วันนัด ±25% (อย่างน้อย ±2 วัน) เช่น 1 Week = วันที่ 5–9 ถ้ามาเกินช่วงยังบันทึกได้ แต่ Analyzer จะไม่นับ และ Data quality จะแจ้ง</li>
       <li>สถานะ: <b>Soon</b> ช่วงวันจะเปิดภายใน 14 วัน · <b>Window open</b> เข้าช่วงวันแล้ว (มาวันนี้ก็นับ) แต่ยังไม่ถึงวันนัด · <b>Due now</b> ถึงวันนัดแล้วและยังอยู่ในช่วงวัน · <b>Missed</b> พ้นช่วงวันแล้วยังไม่บันทึก ตัวเลขบนเมนู Follow-up นับเฉพาะ Due now และ Missed</li>
-      <li><b>เลื่อนนัด</b> ถ้าคนไข้มาวันที่กำหนดไม่ได้ กด <b>Set date</b> ใส่วันที่นัดกับคนไข้ สถานะเป็น <b>Booked</b> และจะไม่ขึ้น Missed ก่อนถึงวันนัด ถ้าวันนัดอยู่นอก window ระบบเตือน (บันทึกได้ แต่ visit นั้นจะไม่ถูกนับใน Analyzer) วันนัดตามระบบและ window ไม่เปลี่ยน ตอนบันทึกผลให้ใส่วันที่คนไข้มาจริง</li>
+      <li><b>เลื่อนนัด</b> ถ้าคนไข้มาวันที่กำหนดไม่ได้ กด <b>Set date</b> ใส่วันที่นัดกับคนไข้ สถานะเป็น <b>Booked</b> และจะไม่ขึ้น Missed ก่อนถึงวันนัด นัดที่เหลือไม่เกิน 14 วันจะแสดงใน To do ด้วย และถึงวันนัดจะขึ้น Due now ถ้าวันนัดอยู่นอก window ระบบเตือน (บันทึกได้ แต่ visit นั้นจะไม่ถูกนับใน Analyzer) วันนัดตามระบบและ window ไม่เปลี่ยน ตอนบันทึกผลให้ใส่วันที่คนไข้มาจริง</li>
       <li>คนไข้ไม่มา หรือแจ้งว่าจะไม่มา กด <b>Did not attend</b> (กดได้ตั้งแต่ช่วงวันเปิด หรือเมื่อมีวันนัดแล้ว) นัดนั้นจะไม่ค้างในรายการ และนับเป็น Did not attend ใน Reports (กด Undo ได้) ถ้าคนไข้มาทีหลังก็บันทึกได้ตามปกติ</li>
       <li>กด Add/Edit ที่นัดไหน ระบบจะไปที่คอลัมน์ของนัดนั้น บันทึกทุกนัดของตาเดียวกันได้ในหน้าเดียว</li></ul>`],
   ['lists', 'Hospital lists · รายการยากลาง', `
