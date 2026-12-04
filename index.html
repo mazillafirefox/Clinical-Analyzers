@@ -1149,8 +1149,9 @@ function viewFollowup(){
   }
   const d14 = addDays(todayISO(), 14), in14 = x => x.f.status==='soon' || x.f.status==='open' || (x.f.status==='booked' && x.f.appt <= d14);
   const shown = items.filter(x=> fuFilter==='all' || (fuFilter==='action' ? (x.f.status==='due' || in14(x)) : fuFilter==='soon' ? in14(x) : x.f.status===fuFilter))
-    .sort((a,b)=>String(a.p.patient_code).localeCompare(String(b.p.patient_code), undefined, {numeric:true}) || String(a.e.side).localeCompare(String(b.e.side))
-                 || VISITS.findIndex(v=>v.k===a.f.k) - VISITS.findIndex(v=>v.k===b.f.k));   /* same order as Patients */
+    .sort((a,b)=>a.f.when.localeCompare(b.f.when)                                   /* soonest first: appointment date, else the planned day */
+                 || String(a.p.patient_code).localeCompare(String(b.p.patient_code), undefined, {numeric:true}) || String(a.e.side).localeCompare(String(b.e.side))
+                 || VISITS.findIndex(v=>v.k===a.f.k) - VISITS.findIndex(v=>v.k===b.f.k));
   const n = s => items.filter(x=>x.f.status===s).length;
   const nDna = S.eyes.filter(e=>!(isAdmin() && S.siteFilter!=='all' && e.site_id!==S.siteFilter)).reduce((k,e)=>k+followUps(e).filter(f=>f.status==='dna').length, 0);
   return `<div class="head"><div><h1>Follow-up</h1><div class="muted">The appointment is the planned day after surgery (1 Week = day 7). The grey line under it is the window in which the visit still counts in the Outcomes Analyzer: the planned day ±25% (at least ±2 days), e.g. 1 Week = day 5–9.
