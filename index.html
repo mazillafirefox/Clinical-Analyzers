@@ -336,7 +336,7 @@ table.rep .bar{display:block;height:9px;border-radius:4px;background:#B9BDC2;min
 #printRoot table{width:100%;border-collapse:collapse;margin:0 0 6px}
 #printRoot thead{display:table-header-group} #printRoot tfoot{display:table-footer-group}
 #printRoot tr{break-inside:avoid;page-break-inside:avoid}
-#printRoot th{background:#E9EAEC;font-weight:600;text-align:left;border-bottom:.8pt solid #000;font-size:7.8pt;vertical-align:bottom;
+#printRoot th{background:#E9EAEC;font-weight:600;text-align:left;border-bottom:.8pt solid #000;font-size:.91em;vertical-align:bottom;
   text-transform:none;letter-spacing:0;font-family:var(--sans);color:#000;position:static}
 #printRoot th,#printRoot td{padding:2.5px 4px;border-bottom:.4pt solid #BBB;vertical-align:top;overflow-wrap:normal;word-break:normal}
 #printRoot td{white-space:nowrap} #printRoot td.w,#printRoot table.pkv td{white-space:normal}
@@ -5167,6 +5167,18 @@ function printLayout(){
   if(a==='patient' && patientById(b)) return {title:`Patient report ${patientById(b).patient_code}`, html: printPatient(patientById(b)), landscape:false};
   return null;
 }
+/* a table wider than the page (long names, wide fonts) gets a smaller font until it fits the printable width */
+function fitTables(root, widthPx){
+  if(!root) return;
+  const doc = root.ownerDocument, cs = doc.defaultView.getComputedStyle(root);
+  const max = widthPx || (root.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight));
+  if(!(max > 0)) return;
+  root.querySelectorAll('table').forEach(t=>{
+    t.style.fontSize = '';
+    let fs = parseFloat(doc.defaultView.getComputedStyle(t).fontSize); const min = fs * 0.62;
+    while(t.offsetWidth > max + 0.5 && fs > min){ fs -= 0.25; t.style.fontSize = fs + 'px'; }
+  });
+}
 function preparePrint(){
   const L = printLayout(); if(!L) return false;
   let root = $('#printRoot'); if(!root){ root = document.createElement('div'); root.id = 'printRoot'; document.body.appendChild(root); }
@@ -5176,6 +5188,9 @@ function preparePrint(){
   st.textContent = `@media print{ @page{size:A4 ${L.landscape?'landscape':'portrait'};margin:11mm 10mm 13mm;
     @bottom-left{content:"${foot}";font-size:7pt;color:#555} @bottom-right{content:"Page " counter(page) " of " counter(pages);font-size:7pt;color:#555} } }`;
   document.body.classList.add('printing');
+  { const mm = (L.landscape ? 277 : 190) * 96 / 25.4, keep = root.getAttribute('style') || '';   /* hidden on screen: measure it off-screen at the page width */
+    root.setAttribute('style', `display:block;position:absolute;left:-10000px;top:0;visibility:hidden;width:${mm}px;padding:0`);
+    try{ fitTables(root, mm); } finally { root.setAttribute('style', keep); } }
   printing = { title: document.title }; document.title = L.title.replace(/\s+/g,'_') + '_' + todayISO();
   return true;
 }
@@ -5215,7 +5230,7 @@ function printNow(){
     <title>${esc(title)}</title><link rel="stylesheet" href="vendor/fonts/noto-sans-thai.css"><style>${css}</style>
     <style>
       body{background:#E6E7E9;margin:0} #printRoot{display:block!important}
-      @media screen{ #printRoot{background:#fff;width:${L.landscape?'277mm':'190mm'};margin:16px auto;padding:12mm 10mm;box-shadow:0 1px 6px rgba(0,0,0,.25)}
+      @media screen{ #printRoot{background:#fff;box-sizing:border-box;width:${L.landscape?'297mm':'210mm'};margin:16px auto;padding:12mm 10mm;box-shadow:0 1px 6px rgba(0,0,0,.25)}
         .pbar{position:sticky;top:0;background:#4D4F53;color:#fff;padding:8px 16px;display:flex;gap:10px;align-items:center;font-family:sans-serif;font-size:14px}
         .pbar button{font:inherit;padding:5px 14px;border-radius:6px;border:1px solid #fff;background:#fff;color:#232427;cursor:pointer} .pbar .sp{flex:1} }
       @media print{ .pbar{display:none} body{background:#fff} #printRoot{display:block!important}
@@ -5225,6 +5240,9 @@ function printNow(){
     <body class="printing"><div class="pbar"><b>${esc(L.title)}</b><span class="sp"></span><span style="opacity:.8;font-size:12.5px">Preview · A4 ${L.landscape?'landscape':'portrait'}</span><button id="pbPrint" onclick="window.print()">Print / Save as PDF</button><button onclick="window.close()">Close</button></div>
     <div id="printRoot">${L.html}</div></body></html>`);
   w.document.close();
+  const fit = () => { try{ fitTables(w.document.getElementById('printRoot')); }catch(_){ } };
+  fit(); w.addEventListener('load', fit);
+  try{ w.document.fonts.ready.then(fit); }catch(_){ }
   w.focus();
 }
 
