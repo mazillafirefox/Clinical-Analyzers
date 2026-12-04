@@ -414,6 +414,8 @@ pre.j{white-space:pre-wrap;word-break:break-word;font:11.5px/1.4 var(--mono);bac
 #anaHost[hidden]{display:none}
 #anaFrame{width:100%;height:100%;border:0;display:block}
 tr.dna td{color:var(--muted);background:#F7F7F8}
+.b.booked{background:#E6F0FA;color:#1F5C99;border-color:#BBD3EC}
+.apl{color:#1F5C99}
 .nowrap{white-space:nowrap}
 
 /* counts on the menu bar */
@@ -780,18 +782,25 @@ function followUps(eye, today=todayISO()){
   if(!isoOk(sd)) return [];
   if((eye.data.include_flag||'Include')==='Exclude') return [];
   const since = daysBetween(sd, today);
+  const AP = eye.data.appts || {};
   return VISITS.map(V=>{
     const v = visitOf(eye.id, V.k);
     const [lo,hi] = visitWindow(V.k);
+    const appt = isoOk(AP[V.k]) ? AP[V.k] : null;        /* a date agreed with the patient; the planned day and window stay */
     let status;
     if(v && v.data && v.data.dna) status='dna';
     else if(v) status='done';
+    else if(appt && today < appt) status='booked';       /* not missed before the appointment day */
+    else if(appt && today===appt) status='due';
     else if(since > hi) status='overdue';
+    else if(appt) status='due';                          /* appointment passed, window still open */
     else if(since >= V.days) status='due';            /* the appointment day has come (and the window is still open) */
     else if(since >= lo) status='open';               /* window open: the visit already counts, the appointment is still ahead */
     else if(lo - since <= 14) status='soon';
     else status='later';
-    return {k:V.k, en:V.en, lo, hi, on:addDays(sd,V.days), from:addDays(sd,lo), to:addDays(sd,hi), status, visit:v};
+    const aDay = appt ? daysBetween(sd, appt) : null;
+    return {k:V.k, en:V.en, lo, hi, on:addDays(sd,V.days), from:addDays(sd,lo), to:addDays(sd,hi), status, visit:v,
+            appt, apOut: appt ? (aDay<lo || aDay>hi) : false, when: appt || addDays(sd,V.days)};
   });
 }
 /* "in 3 days" / "Today" / "2 days ago" chip for a planned visit date */
@@ -805,7 +814,16 @@ function daysChip(on, today=todayISO()){
 const STATUS_BADGE = {done:'<span class="b ok">Done</span>', due:'<span class="b red">Due now</span>',
   open:'<span class="b open" title="The visit already counts from today; the appointment day is still ahead">Window open</span>',
   overdue:'<span class="b bad">Missed</span>', soon:'<span class="b warn">Soon</span>', later:'<span class="b n">Later</span>',
-  dna:'<span class="b n" title="Marked as did not attend">Did not attend</span>'};
+  dna:'<span class="b n" title="Marked as did not attend">Did not attend</span>',
+  booked:'<span class="b booked" title="An appointment date is set; not counted as missed before that day">Booked</span>'};
+/* appointment date set with the patient (outside the window = the visit will not count in the Outcomes Analyzer) */
+const apOutBadge = f => f.apOut ? ` <span class="b warn" title="Outside the window ${dmy(f.from)} – ${dmy(f.to)}: this visit will not count in the Outcomes Analyzer">outside window</span>` : '';
+/* buttons of a follow-up not recorded yet: appointment date, did not attend */
+function fuBtns(e, f){
+  if(!isEditor() || f.visit) return '';
+  return ` <button class="btn sm" data-act="appt" data-eye="${e.id}" data-code="${f.k}" title="Set the date agreed with the patient">${f.appt?'Change date':'Set date'}</button>`
+    + (['due','open','overdue','booked'].includes(f.status) ? ` <button class="btn sm" data-act="dna" data-eye="${e.id}" data-code="${f.k}" title="The patient did not / will not come for this visit">Did not attend</button>` : '');
+}
 /* =====================================================================
    Views
    ===================================================================== */
@@ -1099,11 +1117,11 @@ function eyeCard(p, side){
         <td></td><td></td><td></td><td></td><td>${filesBtn(f.k)}</td>
         <td>${isEditor()?`<button class="btn sm" data-act="dnaundo" data-id="${v.id}" title="Remove the did-not-attend mark">Undo</button>`:''}</td></tr>`;
       return `<tr class="${f.status==='overdue'?'od':f.status==='due'?'du':''}" data-fu="${f.k}"><td>${f.en}</td><td>${v?dmy(vd.date)
-        : f.status==='overdue' ? `<span class="b bad">⚠ Overdue</span><br><span class="small odt">Not recorded · window ended ${dmy(f.to)} (${late} day${late>1?'s':''} ago)</span>`
-        : `${STATUS_BADGE[f.status]}<br><span class="muted small">${dm(f.from)}–${dm(f.to)}</span>`}</td>
+        : f.status==='overdue' ? `<span class="b bad">⚠ Overdue</span><br><span class="small odt">Not recorded · window ended ${dmy(f.to)} (${late} day${late>1?'s':''} ago)</span>${f.appt?`<br><span class="small">Appointment was ${dmy(f.appt)}</span>`:''}`
+        : `${STATUS_BADGE[f.status]}<br><span class="muted small">${dm(f.from)}–${dm(f.to)}</span>${f.appt?`<br><span class="small apl">Appt <b>${dmy(f.appt)}</b></span>${apOutBadge(f)}`:''}`}</td>
         <td class="num">${v?f2(seqOf(vd.S,vd.C)):''}</td><td class="mono small">${v?refrText(vd.S,vd.C,vd.A):''}</td>
         <td>${v?esc(vd.udva||'–'):''}</td><td>${v?esc(vd.cdva||'–'):''}</td><td>${filesBtn(f.k)}</td>
-        <td class="nowrap">${isEditor()?`<a class="btn sm${f.status==='overdue'||f.status==='due'?' pri':''}" href="#/visit/${e.id}/${f.k}">${v?'Edit':'Add'}</a>${f.status==='overdue'?` <button class="btn sm" data-act="dna" data-eye="${e.id}" data-code="${f.k}" title="The patient did not come for this visit">Did not attend</button>`:''}`:''}</td></tr>`; })
+        <td class="nowrap">${isEditor()?`<a class="btn sm${f.status==='overdue'||f.status==='due'?' pri':''}" href="#/visit/${e.id}/${f.k}">${v?'Edit':'Add'}</a>${fuBtns(e, f)}`:''}</td></tr>`; })
   ];
   const od = fu.filter(f=>f.status==='overdue'), due = fu.filter(f=>f.status==='due');
   const alert = od.length ? `<div class="banner bad fualert" role="alert">⚠ <b>Follow-up past due, not recorded:</b> ${od.map(f=>`${esc(f.en)} <span class="small">(due ${dm(f.from)}–${dm(f.to)})</span>`).join(', ')}.
@@ -1129,21 +1147,24 @@ function viewFollowup(){
       items.push({p, e, f});
     }
   }
-  const shown = items.filter(x=> fuFilter==='all' || (fuFilter==='action' ? x.f.status!=='overdue' : fuFilter==='soon' ? (x.f.status==='soon' || x.f.status==='open') : x.f.status===fuFilter))
+  const d14 = addDays(todayISO(), 14), in14 = x => x.f.status==='soon' || x.f.status==='open' || (x.f.status==='booked' && x.f.appt <= d14);
+  const shown = items.filter(x=> fuFilter==='all' || (fuFilter==='action' ? ['due','open','soon'].includes(x.f.status) : fuFilter==='soon' ? in14(x) : x.f.status===fuFilter))
     .sort((a,b)=>String(a.p.patient_code).localeCompare(String(b.p.patient_code), undefined, {numeric:true}) || String(a.e.side).localeCompare(String(b.e.side))
                  || VISITS.findIndex(v=>v.k===a.f.k) - VISITS.findIndex(v=>v.k===b.f.k));   /* same order as Patients */
   const n = s => items.filter(x=>x.f.status===s).length;
   const nDna = S.eyes.filter(e=>!(isAdmin() && S.siteFilter!=='all' && e.site_id!==S.siteFilter)).reduce((k,e)=>k+followUps(e).filter(f=>f.status==='dna').length, 0);
   return `<div class="head"><div><h1>Follow-up</h1><div class="muted">The appointment is the planned day after surgery (1 Week = day 7). The grey line under it is the window in which the visit still counts in the Outcomes Analyzer: the planned day ±25% (at least ±2 days), e.g. 1 Week = day 5–9.
-      <b>Due now</b> from the appointment day to the end of the window · <b>Window open</b> the visit already counts, the appointment day is still ahead · <b>Missed</b> the window has ended.</div></div><span class="sp"></span>
+      <b>Due now</b> from the appointment day to the end of the window · <b>Window open</b> the visit already counts, the appointment day is still ahead · <b>Booked</b> a date was agreed with the patient (<i>Set date</i>); not missed before that day · <b>Missed</b> the window has ended.</div></div><span class="sp"></span>
     <div class="toolbar">${isAdmin()?`<select id="siteFilter"><option value="all">All hospitals</option>${S.sites.map(s=>`<option value="${s.id}" ${S.siteFilter===s.id?'selected':''}>${esc(s.code)}</option>`).join('')}</select>`:''}
     ${nDna?`<span class="muted small" title="Visits marked did not attend">${nDna} did not attend</span>`:''}
-    <div class="seg" id="fuSeg">${[['action',`To do (${n('due')+n('open')+n('soon')})`],['due',`Due now (${n('due')})`],['soon',`Next 14 days (${n('open')+n('soon')})`],['overdue',`Missed (${n('overdue')})`]]
+    <div class="seg" id="fuSeg">${[['action',`To do (${n('due')+n('open')+n('soon')})`],['due',`Due now (${n('due')})`],['soon',`Next 14 days (${items.filter(in14).length})`],['booked',`Booked (${n('booked')})`],['overdue',`Missed (${n('overdue')})`]]
       .map(([k,l])=>`<button data-fu="${k}" class="${fuFilter===k?'on':''}">${l}</button>`).join('')}</div></div></div>
     ${shown.length?`<div class="tw"><table><thead><tr><th>Status</th><th>Patient</th><th>Eye</th><th>Procedure</th><th>Surgery</th><th>Next visit</th><th title="Planned date; the grey line is the window in which the visit still counts in the Outcomes Analyzer (planned day ±25%, at least ±2 days)">Appointment</th><th></th></tr></thead><tbody>
     ${shown.map(({p,e,f})=>`<tr><td>${STATUS_BADGE[f.status]}</td><td class="mono"><a href="#/patient/${p.id}">${esc(p.patient_code)}</a></td><td>${esc(e.data.side)}</td>
-      <td>${esc(e.data.procedure||'')}</td><td>${dmy(e.data.surgery_date)}</td><td><b>${f.en}</b></td><td class="appt"><span class="ad">${dmy(f.on)}</span> ${daysChip(f.on)}<div class="win">window ${dmy(f.from)} – ${dmy(f.to)}</div></td>
-      <td class="nowrap">${isEditor()?`<a class="btn sm" href="#/visit/${e.id}/${f.k}">Record</a>${f.status==='overdue'?` <button class="btn sm" data-act="dna" data-eye="${e.id}" data-code="${f.k}" title="The patient did not come for this visit">Did not attend</button>`:''}`:''}</td></tr>`).join('')}</tbody></table></div>`
+      <td>${esc(e.data.procedure||'')}</td><td>${dmy(e.data.surgery_date)}</td><td><b>${f.en}</b></td><td class="appt">${f.appt
+        ? `<span class="ad">${dmy(f.appt)}</span> ${daysChip(f.appt)}${apOutBadge(f)}<div class="win">booked · planned ${dmy(f.on)} · window ${dmy(f.from)} – ${dmy(f.to)}</div>`
+        : `<span class="ad">${dmy(f.on)}</span> ${daysChip(f.on)}<div class="win">window ${dmy(f.from)} – ${dmy(f.to)}</div>`}</td>
+      <td class="nowrap">${isEditor()?`<a class="btn sm" href="#/visit/${e.id}/${f.k}">Record</a>${fuBtns(e, f)}`:''}</td></tr>`).join('')}</tbody></table></div>`
     :`<div class="card empty">Nothing in this list.</div>`}`;
 }
 
@@ -1889,6 +1910,7 @@ async function saveEye(pid, side){
   if(MV.meds.length) data.meds = MV.meds;
   const site = siteById(p.site_id), e = eyeOf(pid, side);
   if(e) for(const k of RETIRED_EYE_KEYS) if(e.data[k]!==undefined && e.data[k]!==null) data[k] = e.data[k];
+  if(e && e.data.appts) data.appts = e.data.appts;                       /* appointment dates are set on the follow-up, not in this form */
   /* patient code, sex, hospital and side live on the patient / eye row, not in data */
   const payload = {...data}; ['patient_id','side','site','gender','record_id'].forEach(k=>delete payload[k]);
   const recId = `${p.patient_code}-${side}`;
@@ -1971,7 +1993,7 @@ function viewVisitForm(eid, focus){
   if(formState.nav!==location.hash){ formState.nav = location.hash; formState.focus = VISITS.some(v=>v.k===focus) ? focus : null; formState.focusDone = false; }
   const C = formState.cols, ERR = formState.errs, fu = Object.fromEntries(followUps(e).map(x=>[x.k,x]));
   const d = e.data;
-  const suggest = k => isoOk(sd) ? addDays(sd, VISITS.find(v=>v.k===k).days) : '';
+  const suggest = k => fu[k] && fu[k].appt ? fu[k].appt : isoOk(sd) ? addDays(sd, VISITS.find(v=>v.k===k).days) : '';
   const head = VISITS.map(V=>{ const [lo,hi]=visitWindow(V.k), st=fu[V.k];
     return `<th class="vc${formState.focus===V.k?' on':''}" data-col="${V.k}"><div class="vt">${esc(V.en)}</div>
       <div class="small muted">${isoOk(sd)?`${dm(addDays(sd,lo))}–${dm(addDays(sd,hi))}`:''}</div>${st?STATUS_BADGE[st.status]:''}</th>`; }).join('');
@@ -2421,6 +2443,7 @@ async function runExport(){
     for(const v of visitsAll) if(ids.has(v.eye_id)) (byEye[v.eye_id] ||= []).push(v);
     const keySet = new Set(EXPORT_KEYS);
     eyes.forEach(e=>Object.keys(e.data||{}).forEach(k=>keySet.add(k)));
+    keySet.delete('appts');
     for(const id of ids) for(const v of (byEye[id]||[]))
       Object.keys(v.data||{}).forEach(k=>{ if(!EXPORT_VISIT_FIELDS.includes(k)) keySet.add(`${v.visit_code}_${k}`); });
     const keys = [...keySet];
@@ -3712,6 +3735,46 @@ function anaShow(on){
 function anaReset(){ const h = $('#anaHost'); if(h) h.remove(); }
 window.addEventListener('resize', () => { const h = $('#anaHost'); const bar = $('header.top'); if(h && bar) h.style.top = bar.getBoundingClientRect().height + 'px'; });
 
+/* ---------- appointment date of one follow-up (eyes.data.appts = {w1:'2026-12-12', ...}) ---------- */
+function apptModal(e, V){
+  const f = followUps(e).find(x=>x.k===V.k); if(!f) return toast('Enter the surgery date of this eye first.', true);
+  const m = openModal(`Appointment · ${e.record_id} · ${V.en}`, `
+    <p class="small">Planned <b>${dmy(f.on)}</b> (day ${V.days} after surgery). The visit counts in the Outcomes Analyzer from <b>${dmy(f.from)}</b> to <b>${dmy(f.to)}</b> (day ${f.lo}–${f.hi}).</p>
+    <div class="form" style="grid-template-columns:1fr"><div class="f"><label for="apD">Appointment date</label><input type="date" id="apD" value="${esc(f.appt||'')}" min="${esc(e.data.surgery_date)}"></div></div>
+    <div id="apMsg"></div>
+    <p class="hint small">The planned day and the window do not change. Record the visit with the date the patient actually came.</p>
+    <div class="actions"><button class="btn" data-close>Cancel</button>${f.appt?' <button class="btn dang" id="apClr">Remove appointment</button>':''} <button class="btn pri" id="apOk">Save</button></div>`);
+  const inp = $('#apD', m), msg = $('#apMsg', m);
+  const chk = () => { const d = inp.value; msg.innerHTML = '';
+    if(!isoOk(d)) return;
+    const n = daysBetween(e.data.surgery_date, d);
+    if(n < 0) msg.innerHTML = `<div class="banner bad">Before the surgery date.</div>`;
+    else if(n < f.lo || n > f.hi) msg.innerHTML = `<div class="banner warn">⚠ Day ${n}: outside the window (${dmy(f.from)} – ${dmy(f.to)}). You can still save it, but this visit will not count in the Outcomes Analyzer. If possible, choose a day in the window.</div>`;
+    else msg.innerHTML = `<div class="banner ok">Day ${n}: in the window.</div>`;
+    if(d < todayISO()) msg.innerHTML += `<div class="banner warn" style="margin-top:6px">This date is in the past.</div>`; };
+  inp.addEventListener('input', chk); inp.addEventListener('change', chk); chk();
+  const go = async (date, btn) => {
+    if(date && !isoOk(date)) return msg.innerHTML = '<div class="banner bad">Choose a date.</div>';
+    if(date && daysBetween(e.data.surgery_date, date) < 0) return;
+    btn.disabled = true;
+    try{ await saveAppt(e, V.k, date); closeModal();
+      toast(date ? `${e.record_id} · ${V.en}: appointment ${dmy(date)}` : `${e.record_id} · ${V.en}: appointment removed`); render(); }
+    catch(err){ btn.disabled = false; toast(errText(err), true); }
+  };
+  $('#apOk', m).onclick = ev => go(inp.value, ev.currentTarget);
+  const c = $('#apClr', m); if(c) c.onclick = ev => go(null, ev.currentTarget);
+}
+async function saveAppt(e, k, date){
+  const r0 = await S.sb.from('eyes').select('data').eq('id', e.id).single();       /* the saved row, not the screen copy */
+  if(r0.error) throw r0.error;
+  const data = {...(r0.data.data||{})}, ap = {...(data.appts||{})};
+  if(date) ap[k] = date; else delete ap[k];
+  if(Object.keys(ap).length) data.appts = ap; else delete data.appts;
+  const r = await S.sb.from('eyes').update({data}).eq('id', e.id);
+  if(r.error) throw r.error;
+  await reloadPatient(e.patient_id);
+}
+
 /* ---------- actions ---------- */
 document.addEventListener('click', async ev => {
   const b = ev.target.closest && ev.target.closest('[data-act]'); if(!b) return;
@@ -3738,10 +3801,14 @@ document.addEventListener('click', async ev => {
     else if(act==='dna'){
       const e = S.eyes.find(x=>x.id===b.dataset.eye), V = VISITS.find(v=>v.k===b.dataset.code);
       if(!e || !V) return;
-      if(!confirm(`Mark the ${V.en} visit of ${e.record_id} as “did not attend”?\nIt leaves the missed list; you can still record the visit later.`)) return;
+      if(!confirm(`Mark the ${V.en} visit of ${e.record_id} as “did not attend”?\nIt leaves the follow-up list and counts as did not attend in Reports. You can undo it, and still record the visit if the patient comes later.`)) return;
       const r = await S.sb.from('visits').insert({eye_id:e.id, visit_code:V.k, data:{dna:true, marked:todayISO()}});
       if(r.error) return toast(errText(r.error), true);
       await reloadPatient(e.patient_id); toast(`${e.record_id} · ${V.en}: did not attend`); render();
+    }
+    else if(act==='appt'){
+      const e = S.eyes.find(x=>x.id===b.dataset.eye), V = VISITS.find(v=>v.k===b.dataset.code);
+      if(e && V) apptModal(e, V);
     }
     else if(act==='dnaundo'){
       const v = S.visits.find(x=>x.id===b.dataset.id); if(!v || !(v.data && v.data.dna)) return;
@@ -4729,7 +4796,7 @@ function eyeRow(e, vk){
   else { const x = visitOf(e.id, vk); v = usable(x) ? x : null; }
   const vd = v ? v.data : {}, pcd = vaToLogMAR(d.pre_cdva,'Auto'), cd = v ? vaToLogMAR(vd.cdva,'Auto') : null;
   const post = [...new Set(visitsOf(e.id).map(x=>x.data && x.data.cx).filter(x=>x && x!=='None'))];
-  const nxt = fu.find(f=>['due','open','soon','later','overdue'].includes(f.status) && f.status!=='overdue') || null;
+  const nxt = fu.find(f=>['due','open','soon','later','booked'].includes(f.status)) || null;
   const se = v ? seqOf(vd.S ?? null, vd.C ?? null) : null, ud = v ? vaToLogMAR(vd.udva,'Auto') : null;
   return {e, p, d, side: e.side || d.side, site: (siteById(e.site_id)||{}).code || '',
     inc: (d.include_flag||'Include')!=='Exclude', age: d.age_years ?? null, sex: p.sex || '',
@@ -5304,7 +5371,7 @@ function printPatient(p){
   const fuTable = s => { const e = E[s], d0 = e.data;
     const rows = followUps(e, today).map(f=>{ const v = f.visit, d = v && v.data || {};
       if(f.status==='dna') return `<tr><td>${f.en}</td><td colspan="11" class="muted w">Did not attend (window ${dmy(f.from)} – ${dmy(f.to)})</td></tr>`;
-      if(!v) return `<tr><td>${f.en}</td><td colspan="11" class="muted w">${f.status==='overdue'?`<span class="red">Not recorded</span> · window ended ${dmy(f.to)}`:`Planned ${dmy(f.on)} (window ${dmy(f.from)} – ${dmy(f.to)})`}</td></tr>`;
+      if(!v) return `<tr><td>${f.en}</td><td colspan="11" class="muted w">${f.status==='overdue'?`<span class="red">Not recorded</span> · window ended ${dmy(f.to)}`:`${f.appt?`Appointment ${dmy(f.appt)} · planned`:'Planned'} ${dmy(f.on)} (window ${dmy(f.from)} – ${dmy(f.to)})`}</td></tr>`;
       const day = isoOk(d.date) && d0.surgery_date ? daysBetween(d0.surgery_date, d.date) : '';
       const note = [d.cx && d.cx!=='None' ? esc(d.cx) : '', d.comments ? `<span class="muted">${esc(d.comments)}</span>` : ''].filter(Boolean).join('<br>');
       return `<tr><td>${f.en}</td><td>${dmy(d.date)}</td><td class="n">${day}</td><td class="n">${D2(d.S)}</td><td class="n">${D2(d.C)}</td><td class="n">${nm(d.C)?AX(d.A):'–'}</td><td class="n">${SEv(d.S,d.C)}</td>
@@ -5353,7 +5420,7 @@ async function viewHome(){
   /* follow-up */
   const fu = []; eyes.forEach(e=>{ if((e.data.include_flag||'Include')==='Exclude') return; followUps(e).forEach(f=>fu.push({e, f})); });
   const due = fu.filter(x=>x.f.status==='due'), missed = fu.filter(x=>x.f.status==='overdue');
-  const soon = fu.filter(x=>(x.f.status==='due' || x.f.status==='open' || x.f.status==='soon') && x.f.on <= d7).sort((a,b)=>a.f.on.localeCompare(b.f.on));
+  const soon = fu.filter(x=>['due','open','soon','booked'].includes(x.f.status) && x.f.when <= d7).sort((a,b)=>a.f.when.localeCompare(b.f.when));
   /* data quality (all dates) and outcomes (last 12 months) */
   const dq = withRep({preset:'all', proc:'all'}, ()=>repQuality());
   const fix = dq.filter(x=>x.sev==='error').length, check = dq.filter(x=>x.sev==='warn').length;
@@ -5398,7 +5465,7 @@ async function viewHome(){
       <div class="card"><h2>Next 7 days</h2>
         ${soon.length?`<div class="tw"><table class="rep"><thead><tr><th>Patient</th><th>Eye</th><th>Visit</th><th>Appointment</th></tr></thead><tbody>
           ${soon.slice(0,10).map(({e,f})=>{ const p = patientById(e.patient_id); return `<tr><td class="mono"><a href="#/patient/${p.id}">${esc(p.patient_code)}</a></td><td>${esc(e.side||e.data.side)}</td><td>${f.en}</td>
-            <td class="nowrap">${dmy(f.on)} ${daysChip(f.on)}</td></tr>`; }).join('')}</tbody></table></div>
+            <td class="nowrap">${dmy(f.when)} ${daysChip(f.when)}${f.appt?' <span class="b booked">Booked</span>':''}</td></tr>`; }).join('')}</tbody></table></div>
           ${soon.length>10?`<p class="small"><a href="#/followup">${soon.length-10} more →</a></p>`:''}`
           :'<div class="empty">No follow-up visit in the next 7 days.</div>'}
         <p class="small" style="margin-bottom:0"><a href="#/followup">All follow-ups →</a></p></div>
@@ -5459,7 +5526,8 @@ const HELP = [
     <ul><li><b>Appointment</b> = วันผ่าตัด + จำนวนวันของนัด (1 Week = วันที่ 7) ป้ายบอกว่าอีกกี่วัน (Today, Tomorrow, in 3 days, 2 days ago)</li>
       <li><b>Window</b> (บรรทัดสีเทา) = ช่วงที่ visit ยังถูกนับใน Analyzer: วันนัด ±25% (อย่างน้อย ±2 วัน) เช่น 1 Week = วันที่ 5–9 ถ้ามาเกินช่วงยังบันทึกได้ แต่ Analyzer จะไม่นับ และ Data quality จะแจ้ง</li>
       <li>สถานะ: <b>Soon</b> ช่วงวันจะเปิดภายใน 14 วัน · <b>Window open</b> เข้าช่วงวันแล้ว (มาวันนี้ก็นับ) แต่ยังไม่ถึงวันนัด · <b>Due now</b> ถึงวันนัดแล้วและยังอยู่ในช่วงวัน · <b>Missed</b> พ้นช่วงวันแล้วยังไม่บันทึก ตัวเลขบนเมนู Follow-up นับเฉพาะ Due now และ Missed</li>
-      <li>คนไข้ไม่มาตามนัด กด <b>Did not attend</b> นัดนั้นจะไม่ค้างในรายการ (กด Undo ได้) ถ้าคนไข้มาทีหลังก็บันทึกได้ตามปกติ</li>
+      <li><b>เลื่อนนัด</b> ถ้าคนไข้มาวันที่กำหนดไม่ได้ กด <b>Set date</b> ใส่วันที่นัดกับคนไข้ สถานะเป็น <b>Booked</b> และจะไม่ขึ้น Missed ก่อนถึงวันนัด ถ้าวันนัดอยู่นอก window ระบบเตือน (บันทึกได้ แต่ visit นั้นจะไม่ถูกนับใน Analyzer) วันนัดตามระบบและ window ไม่เปลี่ยน ตอนบันทึกผลให้ใส่วันที่คนไข้มาจริง</li>
+      <li>คนไข้ไม่มา หรือแจ้งว่าจะไม่มา กด <b>Did not attend</b> (กดได้ตั้งแต่ช่วงวันเปิด หรือเมื่อมีวันนัดแล้ว) นัดนั้นจะไม่ค้างในรายการ และนับเป็น Did not attend ใน Reports (กด Undo ได้) ถ้าคนไข้มาทีหลังก็บันทึกได้ตามปกติ</li>
       <li>กด Add/Edit ที่นัดไหน ระบบจะไปที่คอลัมน์ของนัดนั้น บันทึกทุกนัดของตาเดียวกันได้ในหน้าเดียว</li></ul>`],
   ['lists', 'Hospital lists · รายการยากลาง', `
     <ul><li>แต่ละโรงพยาบาลตั้งรายชื่อ<b>แพทย์</b>และ<b>เครื่อง</b> (แพทย์ผูกกับเครื่องได้) แก้ชื่อแล้วข้อมูลที่บันทึกไว้เปลี่ยนตามทั้งหมด ชื่อเก่าที่ไม่อยู่ในรายการแทนที่ทีเดียวได้ด้วย <i>Replace in records</i></li>

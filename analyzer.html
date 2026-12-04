@@ -5580,7 +5580,7 @@ function registryWorkbook(){
   const keySet = new Set(EXPORT_KEYS);
   const flats = S.eyes.map(e=>{
     const p = S.patients.find(x=>x.id===e.patient_id) || {};
-    const d = Object.assign({}, e.data); delete d.side;
+    const d = Object.assign({}, e.data); delete d.side; delete d.appts;
     const flat = Object.assign({record_id:e.record_id, patient_id:p.patient_code||'', side:e.side, site:siteCode[e.site_id]||'', gender:p.sex||null}, d);
     for(const v of (byEye[e.id]||[])) for(const [k,x] of Object.entries(v.data||{})) if(x!==undefined && x!==null) flat[`${v.visit_code}_${k}`] = x;
     Object.keys(flat).forEach(k=>keySet.add(k));
