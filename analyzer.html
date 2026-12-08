@@ -5578,9 +5578,9 @@ function registryWorkbook(){
   const S = ZP.S, siteCode = Object.fromEntries(S.sites.map(s=>[s.id, s.code]));
   const byEye = {}; for(const v of S.visits) (byEye[v.eye_id] ||= []).push(v);
   const keySet = new Set(EXPORT_KEYS);
-  const flats = S.eyes.map(e=>{
+  const flats = S.eyes.filter(e=>e.data && e.data.surgery_date).map(e=>{     /* planned, not yet operated: nothing to analyse */
     const p = S.patients.find(x=>x.id===e.patient_id) || {};
-    const d = Object.assign({}, e.data); delete d.side; delete d.appts;
+    const d = Object.assign({}, e.data); delete d.side; delete d.appts; delete d.plan;
     const flat = Object.assign({record_id:e.record_id, patient_id:p.patient_code||'', side:e.side, site:siteCode[e.site_id]||'', gender:p.sex||null}, d);
     for(const v of (byEye[e.id]||[])) for(const [k,x] of Object.entries(v.data||{})) if(x!==undefined && x!==null) flat[`${v.visit_code}_${k}`] = x;
     Object.keys(flat).forEach(k=>keySet.add(k));

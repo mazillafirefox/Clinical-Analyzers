@@ -1912,6 +1912,7 @@ async function saveEye(pid, side){
   const site = siteById(p.site_id), e = eyeOf(pid, side);
   if(e) for(const k of RETIRED_EYE_KEYS) if(e.data[k]!==undefined && e.data[k]!==null) data[k] = e.data[k];
   if(e && e.data.appts) data.appts = e.data.appts;                       /* appointment dates are set on the follow-up, not in this form */
+  if(e && e.data.plan) data.plan = e.data.plan;                          /* case board: which cards a case has, pre-op/surgery appointments */
   /* patient code, sex, hospital and side live on the patient / eye row, not in data */
   const payload = {...data}; ['patient_id','side','site','gender','record_id'].forEach(k=>delete payload[k]);
   const recId = `${p.patient_code}-${side}`;
@@ -2444,7 +2445,7 @@ async function runExport(){
     for(const v of visitsAll) if(ids.has(v.eye_id)) (byEye[v.eye_id] ||= []).push(v);
     const keySet = new Set(EXPORT_KEYS);
     eyes.forEach(e=>Object.keys(e.data||{}).forEach(k=>keySet.add(k)));
-    keySet.delete('appts');
+    keySet.delete('appts'); keySet.delete('plan');
     for(const id of ids) for(const v of (byEye[id]||[]))
       Object.keys(v.data||{}).forEach(k=>{ if(!EXPORT_VISIT_FIELDS.includes(k)) keySet.add(`${v.visit_code}_${k}`); });
     const keys = [...keySet];
