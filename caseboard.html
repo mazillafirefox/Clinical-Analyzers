@@ -551,6 +551,10 @@ tr.catrow.off td{color:#8A8A8A}
 #modal .f .ri>input,#modal .f .ri>select,#modal .f .ri>textarea,#modal .f .ri>.cb{flex:1;min-width:0;width:auto}
 #modal .f .ri .u{font-size:12px;color:var(--muted);white-space:nowrap;min-width:14px}
 #modal .f .err:empty{display:none}
+.cbmt select,.cbmt input[type=text]{width:100%;min-width:0}
+.cbmt td{vertical-align:top}
+.cbmt td.bad select,.cbmt td.bad input{border-color:var(--bad)}
+.cbmt .err{display:block;color:var(--bad);font-size:11.5px;font-weight:600}
 </style>
 </head>
 <body>
@@ -1841,12 +1845,75 @@ function cbDetails(caseId, focus){
   };
   draw();
 }
+/* medication of the case: one table for both eyes; saved per eye in the registry's format (eyes.data.meds) */
 function cbMeds(caseId){
   const {p, c} = cbCaseById(caseId); if(!c) return;
-  const m = openModal(`Medication · Case ${c.n} ${c.proc}`, `<p class="small">Medication is kept per eye, as in the registry, with the hospital's medication list (groups, drops per day × duration, taper rows).</p>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">${c.eyes.map(e=>`<a class="btn pri" href="#/eye/${p.id}/${e.side}" data-close data-medgo="1">Edit medication · ${e.side}</a>`).join('')}</div>
-    ${c.eyes.length>1?'<p class="small muted">A new eye form copies the medication of the other eye when it has none yet.</p>':''}`);
-  m.querySelectorAll('[data-medgo]').forEach(a=>a.addEventListener('click', ()=>{ CB.scrollMeds = true; }));
+  const L = siteLists(p.site_id), sides = c.eyes.map(e=>e.side);
+  /* the same row on both eyes = one row ticked for both */
+  const key = m => [m.stage, m.med_id||m.name, m.times, m.dur, m.stage==='intra'?'':m.unit, m.note].join('|');
+  let rows = [];
+  for(const e of c.eyes) for(const m of medsOf(e.data)){ const x = rows.find(r=>key(r)===key(m) && !r.eyes.includes(e.side)); if(x) x.eyes.push(e.side); else rows.push({...m, eyes:[e.side]}); }
+  let ER = {};
+  const m = openModal(`Medication · Case ${c.n} ${c.proc}`, '<div id="cbMd"></div>', {xl:true}), box = $('#cbMd', m);
+  const opts = r => {
+    const list = L.medications.filter(x=>(x.active!==false || x.id===r.med_id) && (!r.grp || x.grp===r.grp));
+    const groups = MED_GROUPS.filter(([g])=>list.some(x=>x.grp===g)), known = L.medications.some(x=>x.id===r.med_id);
+    return `<option value="">— choose —</option>` + groups.map(([g,l])=>`<optgroup label="${l}">${list.filter(x=>x.grp===g).map(x=>`<option value="${esc(x.id)}" ${x.id===r.med_id?'selected':''}>${esc(medSplit(x).trade||medSplit(x).generic)}</option>`).join('')}</optgroup>`).join('')
+      + (r.name && !known ? `<option value="${esc(r.med_id||'')}" selected>${esc(r.trade||r.generic||r.name)} (not in list)</option>` : '');
+  };
+  const read = () => box.querySelectorAll('tr[data-mr]').forEach(tr=>{ const r = rows.find(x=>x.id===tr.dataset.mr); if(!r) return;
+    tr.querySelectorAll('[data-mk]').forEach(i=>{ r[i.dataset.mk] = i.value.trim(); });
+    if(sides.length>1) r.eyes = [...tr.querySelectorAll('[data-me]:checked')].map(x=>x.dataset.me); });
+  const draw = () => {
+    box.innerHTML = `<p class="small muted" style="margin:-4px 0 10px">${esc(p.patient_code)} · from the hospital's medication list. Drops per day × duration; add a second row of the same drug for a taper.${sides.length>1?' Tick the eye(s) each row is for.':''}
+      ${L.medications.length ? '' : ' <b>This hospital has no medication list yet — add it under Hospital lists.</b>'}</p>
+      ${MED_STAGES.map(([k,l])=>{ const rs = rows.filter(r=>r.stage===k);
+        return `<div class="cbfsec" style="display:flex;align-items:center;gap:8px">${l}<span style="flex:1"></span>${isEditor()?`<button class="btn sm" data-madd="${k}">+ Add</button>`:''}</div>
+        ${rs.length ? `<div class="tw"><table class="tl cbmt"><thead><tr><th style="width:150px">Group</th><th>Medication</th><th style="width:110px">${k==='intra'?'Times':'Drops/day'}</th>${k==='intra'?'':'<th style="width:170px">Duration</th>'}<th>Note</th>${sides.length>1?'<th style="width:96px">Eyes</th>':''}<th style="width:30px"></th></tr></thead><tbody>
+          ${rs.map(r=>{ const er = ER[r.id] || {};
+            return `<tr data-mr="${r.id}">
+              <td><select data-mk="grp"><option value="">All groups</option>${MED_GROUPS.map(([g,gl])=>`<option value="${g}" ${r.grp===g?'selected':''}>${gl}</option>`).join('')}</select></td>
+              <td class="${er.med_id?'bad':''}"><select data-mk="med_id">${opts(r)}</select>${r.generic && r.trade ? `<div class="small muted">${esc(r.generic)}</div>` : ''}${er.med_id?`<span class="err">${esc(er.med_id)}</span>`:''}</td>
+              <td class="${er.times?'bad':''}"><input type="text" inputmode="numeric" data-mk="times" value="${esc(r.times)}" placeholder="4">${er.times?`<span class="err">${esc(er.times)}</span>`:''}</td>
+              ${k==='intra'?'':`<td class="${er.dur?'bad':''}"><div style="display:flex;gap:4px"><input type="text" inputmode="decimal" data-mk="dur" value="${esc(r.dur)}" placeholder="7" style="width:60px"><select data-mk="unit">${DUR_UNITS.map(([u,ul])=>`<option value="${u}" ${r.unit===u?'selected':''}>${ul}</option>`).join('')}</select></div>${er.dur?`<span class="err">${esc(er.dur)}</span>`:''}</td>`}
+              <td class="${er.note?'bad':''}"><input type="text" data-mk="note" value="${esc(r.note)}" placeholder="${k==='intra'?'e.g. every 3 min':'e.g. 1 drop, taper'}">${er.note?`<span class="err">${esc(er.note)}</span>`:''}</td>
+              ${sides.length>1?`<td class="${er.eyes?'bad':''}">${sides.map(sd=>`<label class="chk" style="margin-right:6px"><input type="checkbox" data-me="${sd}" ${r.eyes.includes(sd)?'checked':''}> ${sd}</label>`).join('')}${er.eyes?`<span class="err">${esc(er.eyes)}</span>`:''}</td>`:''}
+              <td>${isEditor()?`<button class="linkbtn dang" data-mdel="${r.id}" title="Remove">✕</button>`:''}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="small muted" style="margin:2px 0 6px">None.</p>'}`; }).join('')}
+      ${c.eyes.length===1 && S.eyes.some(x=>x.patient_id===p.id && x.id!==c.eyes[0].id && medsOf(x.data).length) ? `<button class="linkbtn" data-mcopy="1">Copy the medication of the other eye</button>` : ''}
+      <div id="cbMdMsg"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn" data-close>Cancel</button>${isEditor()?'<button class="btn pri" id="cbMdOk">Save</button>':''}</div>`;
+    box.querySelectorAll('[data-madd]').forEach(b=>b.onclick = ()=>{ read(); rows.push({id:newMedRow(), stage:b.dataset.madd, med_id:'', name:'', generic:'', trade:'', grp:'', times:'', dur:'', unit:'day', note:'', eyes:[...sides]}); draw(); });
+    box.querySelectorAll('[data-mdel]').forEach(b=>b.onclick = ()=>{ read(); rows = rows.filter(r=>r.id!==b.dataset.mdel); delete ER[b.dataset.mdel]; draw(); });
+    const cp = box.querySelector('[data-mcopy]'); if(cp) cp.onclick = ()=>{ read(); const o = S.eyes.find(x=>x.patient_id===p.id && x.id!==c.eyes[0].id);
+      medsOf(o.data).forEach(x=>rows.push({...x, id:newMedRow(), eyes:[...sides]})); draw(); };
+    box.querySelectorAll('select[data-mk="grp"],select[data-mk="med_id"]').forEach(sel=>sel.onchange = ()=>{ read();
+      const r = rows.find(x=>x.id===sel.closest('tr').dataset.mr), clear = () => { r.name = ''; r.generic = ''; r.trade = ''; };
+      if(sel.dataset.mk==='med_id'){ if(r.med_id) medChoice(L, r); else clear(); }
+      else { const x = L.medications.find(d=>d.id===r.med_id); if(x && r.grp && x.grp!==r.grp){ r.med_id = ''; clear(); } }
+      draw(); });
+    box.querySelectorAll('input[data-mk="times"],input[data-mk="dur"],input[data-mk="note"]').forEach(i=>i.addEventListener('input', ()=>{
+      const f = MED_FIELDS[i.dataset.mk]; let e = fieldErr(f, i.value); if(e && LIVE_LATER.test(e)) e = '';
+      const td = i.closest('td'); td.classList.toggle('bad', !!e); let sp = td.querySelector('.err'); if(!sp){ sp = document.createElement('span'); sp.className = 'err'; td.appendChild(sp); } sp.textContent = e; }));
+    const ok = $('#cbMdOk', box); if(ok) ok.onclick = async () => { read(); ER = {};
+      /* the registry's rules (validateMeds), plus: each row for at least one eye */
+      const per = Object.fromEntries(sides.map(sd=>[sd, []]));
+      for(const r of rows){ const e = {};
+        if(!r.med_id && !r.name) e.med_id = 'Choose the medication';
+        const et = fieldErr(MED_FIELDS.times, r.times), ed = r.stage!=='intra' ? fieldErr(MED_FIELDS.dur, r.dur) : '', en = fieldErr(MED_FIELDS.note, r.note);
+        if(et) e.times = et; if(ed) e.dur = ed; if(en) e.note = en;
+        if(!r.eyes.length) e.eyes = 'Tick an eye';
+        if(Object.keys(e).length){ ER[r.id] = e; continue; }
+        const o = {stage:r.stage, med_id:r.med_id||undefined, name:r.name, generic:r.generic||undefined, trade:r.trade||undefined, grp:r.grp||undefined};
+        if(r.times!=='') o.times = numVal(r.times);
+        if(r.stage!=='intra' && r.dur!==''){ o.dur = numVal(r.dur); o.unit = r.unit||'day'; }
+        if(r.note) o.note = r.note;
+        for(const sd of r.eyes) per[sd].push(JSON.parse(JSON.stringify(o))); }
+      if(Object.keys(ER).length){ draw(); $('#cbMdMsg', box).innerHTML = '<div class="banner bad">Check the rows marked in red.</div>'; return; }
+      try{ for(const e of c.eyes) await cbPatchEye(e, {meds: per[e.side].length ? per[e.side] : undefined}, per[e.side].length ? [] : ['meds']);
+        await reloadPatient(p.id); closeModal(); render(); toast('Medication saved'); }
+      catch(err){ $('#cbMdMsg', box).innerHTML = `<div class="banner bad">${esc(errText(err))}</div>`; } };
+  };
+  draw();
 }
 function cbEnh(pid){
   const p = patientById(pid), cs = cbCases(p);
