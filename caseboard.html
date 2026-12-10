@@ -559,6 +559,9 @@ tr.catrow.off td{color:#8A8A8A}
 #modal .rxc{font-variant-numeric:tabular-nums}
 #modal .cb input.rxc{padding-right:30px !important;text-align:right}
 .cbdate>.hint{font-size:11.5px;color:var(--muted);margin:2px 0 4px}
+#modal table.rx td[data-ff] .cb input{min-width:84px}
+#modal table.rx td .err:empty{display:none}
+#modal .cols3 .rf .ri{display:flex;align-items:center;gap:6px}
 </style>
 </head>
 <body>
@@ -1590,11 +1593,14 @@ function cbRxList(k){ const r = CB_RX[k]; if(!r) return null; const [a, b, st] =
   for(let i = 0, v = a; v <= b + 1e-9; i++, v = Math.round((a + i*st)*100)/100) out.push(v);
   return out; }
 function cbRxText(f, v){ return f.t==='int' ? String(v) : fmtNum(f, v); }
-function cbFieldHtml(f, val, err, hint){
-  const m = f.l.match(UNIT_RE), name = m ? f.l.replace(UNIT_RE,'') : f.l;
-  const ctl = CB_RX[f.k] && !f.k.includes('__')
+function cbCtl(f, val){
+  return CB_RX[f.k] && !f.k.includes('__')
     ? `<span class="cb"><input type="text" class="numin rxc" id="f_${f.k}" data-f="${f.k}" value="${esc(val===undefined||val===null?'':((f.t==='num'||f.t==='int') && String(val).trim()!=='' ? fmtNum(f, val) : val))}" inputmode="decimal" autocomplete="off" role="combobox" aria-expanded="false"><button type="button" class="cbb rxb" tabindex="-1" aria-label="Choose a value">▾</button></span>`
     : inputHtml(f, val);
+}
+function cbFieldHtml(f, val, err, hint){
+  const m = f.l.match(UNIT_RE), name = m ? f.l.replace(UNIT_RE,'') : f.l;
+  const ctl = cbCtl(f, val);
   return `<div class="f${f.wide?' wide':''}${err?' bad':''}" data-ff="${f.k}"><label for="f_${f.k}">${esc(name)}${f.req?' <b>*</b>':''}</label>
     <div class="ri">${ctl}${m?`<span class="u">${esc(m[1])}</span>`:''}</div>${hint?`<span class="hint" data-hint="${f.k}">${hint}</span>`:''}<span class="err">${err?esc(err):''}</span></div>`;
 }
@@ -1700,6 +1706,14 @@ function cbItemModal(key){
     auto.k2ax = V.pre_k2_axis==='' || V.pre_k2_axis===k2ax(numVal(V.pre_k1_axis));
     auto.km = V.pre_km==='' || numVal(V.pre_km)===numVal(kmOf(numVal(V.pre_k1), numVal(V.pre_k2)));
   }
+  const cbDV = (live) => { const o = {}; for(const [k, v] of Object.entries(e.data)) if(v!==null && typeof v!=='object') o[k] = String(v);
+    return {...o, ...V, ...(live ? cbRead(box) : {}), procedure:e.data.procedure, surgery_date:dateV}; };
+  const txCalc = () => {
+    if(!isTx || !$('#cb_lc', box)) return;
+    const d = eyeDerived(cbDV(true), p), set = (id, v) => { const c = $('#'+id, box); if(c) c.textContent = v===null||v===undefined ? '–' : f2(v); };
+    set('cb_txSE', d.txSE); set('cb_tS', d.tS); set('cb_adjSE', numVal(cbDV(true).tx_adjustment));
+    const r = $('#cb_lc', box); r.innerHTML = `<th scope="row">Laser correction</th>${lcCells(d.lc)}<td class="gap"></td><td class="small muted">= entered − target + adjustment<br>compare with “Total Correction” on the laser</td>`;
+  };
   const kAutos = () => {
     if(!(type==='topo' && phase==='pre')) return;
     const g = k => { const i = box.querySelector(`[data-f="${k}"]`); return i ? numVal(i.value) : null; };
@@ -1741,11 +1755,43 @@ function cbItemModal(key){
       if(k==='surgeon_id') return surgeonField(L, V, E).replace('class="f', 'data-ff="surgeon_id" class="f');
       if(k==='device_serial') return deviceField(L, V, E).replace('class="f', 'data-ff="device_serial" class="f');
       return cbFieldHtml(fd, V[k], E[k], hintOf(k)); };
+    /* the registry's eye form: Surgery fields · Treatment table · nomogram · Treatment parameters in three columns */
+    function cbTxLayout(){
+      const proc = e.data.procedure, d = eyeDerived(cbDV(), p);
+      const cell = k => F[k] ? `<td data-ff="${k}" class="${E[k]?'bad':''}">${cbCtl(F[k], V[k])}<span class="err">${E[k]?esc(E[k]):''}</span></td>` : '<td></td>';
+      const calc = (id, v) => `<td class="calc" id="${id}">${v===null||v===undefined?'–':f2(v)}</td>`;
+      const rowF = k => { const f = F[k]; if(!f) return ''; const m = f.l.match(UNIT_RE), name = m ? f.l.replace(UNIT_RE,'') : f.l, h = hintOf(k);
+        return `<div class="rf${E[k]?' bad':''}" data-ff="${k}"><label for="f_${k}">${esc(name)}${f.req?' <b>*</b>':''}</label><div class="ri">${cbCtl(f, V[k])}${m?`<span class="u">${esc(m[1])}</span>`:''}</div>${h?`<span class="hint" data-hint="${k}">${h}</span>`:''}<span class="err">${E[k]?esc(E[k]):''}</span></div>`; };
+      const geometry = proc==='CLEAR' ? ['clear_cap_thickness','clear_lent_thickness','tx_rsb'] : proc==='Z-LASIK' ? ['lasik_flap_type','lasik_flap_thickness','lasik_flap_diameter','lasik_hinge_width','lasik_hinge_position','tx_rsb'] : ['tx_rsb'];
+      const pS = numVal(e.data.pre_S), pC = numVal(e.data.pre_C);
+      return `<div class="cbfsec">Surgery</div><div class="form">${CB_TX_KEYS.map(fieldHtml).join('')}</div>
+        <div class="cbfsec">Treatment</div>
+        <div class="tw"><table class="rx">
+          <thead><tr><th></th><th>Sphere <span class="u">D</span></th><th>Cylinder <span class="u">D</span></th><th>Axis <span class="u">°</span></th><th>SEQ <span class="u">D</span></th><th class="gap"></th><th></th></tr></thead>
+          <tbody>
+            <tr class="ref"><th scope="row">Pre-op manifest</th><td class="calc">${pS===null?'–':f2(pS)}</td><td class="calc">${pC===null?'–':f2(pC)}</td><td class="calc">${esc(e.data.pre_A ?? '–')}</td>${calc('cb_preSE', d.preSE)}<td class="gap"></td><td></td></tr>
+            <tr class="${auto.tx?'auto':''}"><th scope="row">Entered in laser <b>*</b></th>${cell('tx_S')}${cell('tx_C')}${cell('tx_A')}${calc('cb_txSE', d.txSE)}<td class="gap"></td><td></td></tr>
+            <tr><th scope="row">Target</th><td class="calc" id="cb_tS" title="Target sphere = target SEQ − cylinder ÷ 2">${d.tS===null?'–':f2(d.tS)}</td>${cell('tx_target_C')}${cell('tx_target_A')}${cell('tx_target_se')}<td class="gap"></td><td></td></tr>
+            <tr class="adj"><th scope="row">Adjustment</th>${cell('tx_adjustment')}<td class="calc">0.00</td><td class="calc">–</td>${calc('cb_adjSE', numVal(V.tx_adjustment))}<td class="gap"></td>
+              <td class="small muted">${proc==='CLEAR'?'nomogram sphere adjustment · cylinder 0.0':'sphere adjustment'}</td></tr>
+            <tr class="lc" id="cb_lc"><th scope="row">Laser correction</th>${lcCells(d.lc)}<td class="gap"></td><td class="small muted">= entered − target + adjustment<br>compare with “Total Correction” on the laser</td></tr>
+          </tbody></table></div>
+        <p class="hint small">${auto.tx ? 'Laser entry copied from the pre-op manifest; typing in it makes it yours.' : 'Plus cylinder is changed to minus form when you save. ↑/↓ change refraction by 0.25 D.'}${['tx_target_se','tx_adjustment'].map(k=>hintOf(k)).filter(Boolean).length ? ' · ' + ['tx_target_se','tx_adjustment'].map(k=>hintOf(k)).filter(Boolean).join(' · ') : ''}</p>
+        ${nomo}
+        <div class="cbfsec">Treatment parameters</div>
+        <div class="cols3">
+          <div><h3>Laser</h3>${['tx_optical_zone','tx_suction_time','tx_treatment_time'].map(rowF).join('')}
+            ${proc==='CLEAR'?`<h3 class="h3b">Power settings · laser power</h3>${['tx_power_ant','tx_power_post_c','tx_power_post_p'].map(rowF).join('')}`:''}</div>
+          <div><h3>${proc==='CLEAR'?'Cap & lenticule':proc==='Z-LASIK'?'Flap':'Stroma'}</h3>${geometry.map(rowF).join('')}</div>
+          <div><h3>Events</h3>${rowF('tx_intraop_cx')}
+            <div class="f" data-ff="tx_comments">${inputHtml(F.tx_comments, V.tx_comments, 'placeholder="Surgery notes"')}<span class="err">${E.tx_comments?esc(E.tx_comments):''}</span></div></div>
+        </div>`;
+    }
     const nomo = info.a ? `<div class="cbnomo"><b>CLEAR nomogram</b> <span class="muted">${esc(NOMO.label)}</span><br>
       1 · Target sphere by age: ${esc(info.a.why)}${info.a.t!==null?` → <b>${f2(info.a.t)}</b>`:''}<br>
       2 · MRSE − target sphere: ${info.n.X===undefined ? esc(info.n.why) : `<b>${f2(info.n.X)}</b>${info.n.band?` → group ${bandText(info.n.band)}`:''}`}<br>
       3 · Sphere adjustment: ${info.n.adj===null ? esc(info.n.why||'–') : `<b>${f2(info.n.adj)}</b> (cylinder adjustment 0.0, axis = manifest axis)`}</div>` : '';
-    const form = isTx ? `<div class="cbfsec">Surgery</div>${CB_TX_KEYS.map(fieldHtml).join('')}<div class="cbfsec">Laser entry</div>${nomo}${txFields().map(f=>fieldHtml(f.k)).join('')}`
+    const form = isTx ? cbTxLayout() 
                       : fields.map(f=>fieldHtml(f.k)).join('');
     const dLabel = isTx ? 'Surgery date' : phase==='pre' ? `Assessment date · pre-op ${e.side}` : `Visit date · ${cbStageL(stage)} ${e.side}`;
     const sharedN = isTx ? 0 : phase==='pre' ? cbItems(e).filter(i=>i.phase==='pre' && i.state==='done' && i.type!==type).length : (it.v ? cbItems(e).filter(i=>i.phase==='post' && i.stage===stage && i.state==='done' && i.type!==type).length : 0);
@@ -1758,7 +1804,7 @@ function cbItemModal(key){
           : `<div class="form"><div class="f"><label for="cbAt">${isTx?'Surgery':'Appointment'} · date and time</label><input type="datetime-local" id="cbAt" value="${esc(it.at||'')}"></div></div>`) + '<div id="cbAtMsg"></div>' : ''}
       ${state==='done' ? `<div class="cbdate"><div class="form"><div class="f" data-ff="__date"><label for="cbDate">${esc(dLabel)} <b>*</b></label><input type="date" id="cbDate" value="${esc(dateV)}" max="${todayISO()}"><span class="err"></span></div><div id="cbDMsg" class="small" style="align-self:end"></div></div>
           ${isTx ? '' : `<span class="hint">One date for all ${phase==='pre'?'pre-op measurements':cbStageL(stage)+' measurements'} of ${e.side} — the registry's ${phase==='pre'?'“Assessment date”':'“Visit date”'}, as the Analyzer reads it.${sharedN?` Shared with ${sharedN} other card(s).`:''}</span>`}</div>
-        ${fields.length ? `<div class="form">${form}</div>` : `<p class="small muted">This card is done when a map is attached for ${e.side} at ${cbStageL(stage)}.</p>`}` : ''}
+        ${isTx ? form : fields.length ? `<div class="form">${form}</div>` : `<p class="small muted">This card is done when a map is attached for ${e.side} at ${cbStageL(stage)}.</p>`}` : ''}
       ${state==='todo' && it.state!=='skip' ? `<p class="small muted">Not scheduled yet.</p>` : ''}
       ${state==='dna' ? `<p class="small muted">The patient did not come (or will not come) for the ${cbStageL(stage)} visit of ${e.side}: all cards of this visit. It leaves the to-do lists and counts as “did not attend” in Reports. Undo by choosing another status.</p>` : ''}
       ${(T && T.maps) || isTx || type==='exam' ? cbFilesHtml(p, e, phase==='pre'?'pre':isTx?'tx':stage, T && T.maps) : ''}
@@ -1768,7 +1814,7 @@ function cbItemModal(key){
     box.querySelectorAll('[data-st]').forEach(b=>b.onclick = ()=>{ Object.assign(V, cbRead(box)); const d = $('#cbDate', box); if(d) dateV = d.value; state = b.dataset.st; E = {}; draw(); });
     box.querySelectorAll('[data-cbup]').forEach(b=>b.onclick = ()=>{ const [ue, us, um] = b.dataset.cbup.split('|'); openUpload(p.id, {eye:ue, stage:us, modality:um}); });
     box.querySelectorAll('[data-f]').forEach(el=>{ const k = el.dataset.f;
-      el.addEventListener('input', ev => { if(['pre_k1','pre_k2','pre_k1_axis'].includes(k)) kAutos();
+      el.addEventListener('input', ev => { if(['pre_k1','pre_k2','pre_k1_axis'].includes(k)) kAutos(); if(isTx) txCalc();
         if(k==='pre_k2_axis'){ auto.k2ax = el.value.trim()===''; kAutos(); } if(k==='pre_km'){ auto.km = el.value.trim()===''; kAutos(); }
         if(!ev.isTrusted) return; if(['tx_S','tx_C','tx_A'].includes(k)) auto.tx = false; if(k==='tx_target_se') auto.tgt = false; if(k==='tx_adjustment') auto.adj = false; if(k==='tx_rsb') auto.rsb = false; });
       if(['surgeon_id','tx_S','tx_C','tx_target_C','clear_cap_thickness','clear_lent_thickness'].includes(k)) el.addEventListener('change', ()=>{ if(window.cbRxClose) cbRxClose(); Object.assign(V, cbRead(box)); dateV = $('#cbDate', box).value;
