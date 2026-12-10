@@ -1584,7 +1584,7 @@ const CB_RX = {};
   set('tx_S', [-12, 6, 0.25, -3]); set('tx_C', [-6, 0, 0.25, -0.75]);
   set('tx_target_se', [-2, 2, 0.25, 0]); set('tx_target_C', [-2, 0, 0.25, 0]);
   set('tx_adjustment', [-1, 1, 0.1, 0]);
-  set('pre_A pre_cyc_A pre_ar_A A ar_A tx_A tx_target_A', [5, 180, 5, 90]);   /* axis: every 5°, any whole degree can be typed */
+  set('pre_A pre_cyc_A pre_ar_A A ar_A tx_A tx_target_A pre_k1_axis pre_k2_axis', [5, 180, 5, 90]);   /* axis: every 5°, any whole degree can be typed */
 })();
 function cbRxList(k){ const r = CB_RX[k]; if(!r) return null; const [a, b, st] = r, out = [];
   for(let i = 0, v = a; v <= b + 1e-9; i++, v = Math.round((a + i*st)*100)/100) out.push(v);
@@ -1601,7 +1601,7 @@ function cbFieldHtml(f, val, err, hint){
 /* the list: ▾ or Alt+↓ opens it at the current value; typing narrows it; ↑/↓ + Enter picks.
    Closed, ↑/↓ still step ±0.25 as in the registry. */
 (function cbRxCombo(){
-  let pop = null, inp = null, hi = -1, items = [];
+  let pop = null, inp = null, hi = -1, items = [], moved = false;
   const fieldOf = i => { const k = i.dataset.f; return (typeof EF!=='undefined' && EF[k]) || (typeof VF!=='undefined' && VF[k]) || null; };
   const close = () => { if(pop){ pop.remove(); pop = null; } if(inp) inp.setAttribute('aria-expanded','false'); inp = null; hi = -1; };
   const norm = s => String(s||'').trim().replace(/[−–]/g,'-').replace(',', '.');
@@ -1612,7 +1612,8 @@ function cbFieldHtml(f, val, err, hint){
     const t = filter ? norm(i.value) : '';
     if(t && t!=='-' && t!=='+'){ const bare = t.replace(/^[+-]/,''), signed = /^[+-]/.test(t);
       list = all.filter(v=>{ const s = cbRxText(f, v).replace(/^[+]/,''); return signed ? cbRxText(f, v).startsWith(t) || s.startsWith(t) : s.replace(/^-/,'').startsWith(bare); }); }
-    items = list.length ? list : all;
+    if(filter && t && !list.length){ close(); return; }            /* e.g. 141: not in the list, kept as typed */
+    items = list.length ? list : all; moved = false;
     if(!pop){ pop = document.createElement('div'); pop.className = 'cbpop'; pop.setAttribute('role','listbox'); document.body.appendChild(pop);
       pop.addEventListener('mousedown', ev => { ev.preventDefault(); const o = ev.target.closest('[data-v]'); if(o) pick(o.dataset.v); }); }
     const cur = numVal(i.value), at = cur!==null ? cur : r[3];
@@ -1622,7 +1623,7 @@ function cbFieldHtml(f, val, err, hint){
   }
   function place(){ const r = inp.getBoundingClientRect(), below = innerHeight - r.bottom > 270;
     Object.assign(pop.style, {left:r.left+'px', top: below ? (r.bottom+2)+'px' : 'auto', bottom: below ? 'auto' : (innerHeight - r.top + 2)+'px', minWidth:r.width+'px'}); }
-  function move(d){ if(!pop) return; hi = Math.max(0, Math.min(items.length-1, hi + d)); pop.querySelectorAll('[data-v]').forEach((o,k)=>o.classList.toggle('on', k===hi)); const on = pop.querySelector('.on'); on && on.scrollIntoView({block:'nearest'}); }
+  function move(d){ if(!pop) return; moved = true; hi = Math.max(0, Math.min(items.length-1, hi + d)); pop.querySelectorAll('[data-v]').forEach((o,k)=>o.classList.toggle('on', k===hi)); const on = pop.querySelector('.on'); on && on.scrollIntoView({block:'nearest'}); }
   function pick(v){ const i = inp; if(!i) return; i.value = v; close(); i.focus();
     i.dispatchEvent(new Event('input', {bubbles:true})); i.dispatchEvent(new Event('change', {bubbles:true})); }
   document.addEventListener('mousedown', ev => {
@@ -1637,7 +1638,8 @@ function cbFieldHtml(f, val, err, hint){
     else if(ev.key==='ArrowUp'){ ev.preventDefault(); ev.stopPropagation(); move(-1); }
     else if(ev.key==='PageDown'){ ev.preventDefault(); ev.stopPropagation(); move(8); }
     else if(ev.key==='PageUp'){ ev.preventDefault(); ev.stopPropagation(); move(-8); }
-    else if(ev.key==='Enter'){ ev.preventDefault(); ev.stopPropagation(); if(hi>=0) pick(pop.querySelectorAll('[data-v]')[hi].dataset.v); else close(); }
+    else if(ev.key==='Enter'){ ev.preventDefault(); ev.stopPropagation();       /* Enter takes a value only after ↑/↓; otherwise what was typed stays */
+      if(moved && hi>=0) pick(pop.querySelectorAll('[data-v]')[hi].dataset.v); else close(); }
     else if(ev.key==='Escape'){ ev.stopPropagation(); close(); }
     else if(ev.key==='Tab') close();
   }, true);
@@ -1692,6 +1694,20 @@ function cbItemModal(key){
     if(V.tx_target_se==='') V.tx_target_se = '0.00'; if(V.tx_target_C==='') V.tx_target_C = '0.00';
     auto.rsb = V.tx_rsb==='';
   }
+  /* topo: K2 axis = K1 axis + 90 and Km = (K1+K2)/2, filled in while you type until you type over them */
+  const k2ax = a => a===null ? '' : String((a+90)%180 || 180), kmOf = (a, b) => a===null || b===null ? '' : (Math.round((a+b)/2*100)/100).toFixed(2);
+  if(type==='topo' && phase==='pre'){
+    auto.k2ax = V.pre_k2_axis==='' || V.pre_k2_axis===k2ax(numVal(V.pre_k1_axis));
+    auto.km = V.pre_km==='' || numVal(V.pre_km)===numVal(kmOf(numVal(V.pre_k1), numVal(V.pre_k2)));
+  }
+  const kAutos = () => {
+    if(!(type==='topo' && phase==='pre')) return;
+    const g = k => { const i = box.querySelector(`[data-f="${k}"]`); return i ? numVal(i.value) : null; };
+    const put = (k, v, on, txt) => { const i = box.querySelector(`[data-f="${k}"]`); if(i && on && v!=='') i.value = v; else if(i && on && v==='') i.value = '';
+      const h = box.querySelector(`[data-hint="${k}"]`); if(h) h.innerHTML = on ? `<span style="color:var(--blue,#1F5C99)">auto = ${txt}</span>` : `typed (auto = ${txt})`; };
+    put('pre_k2_axis', k2ax(g('pre_k1_axis')), auto.k2ax, 'K1 axis + 90');
+    put('pre_km', kmOf(g('pre_k1'), g('pre_k2')), auto.km, '(K1 + K2) / 2');
+  };
   const dateKey = phase==='pre' ? 'pre_date' : isTx ? 'surgery_date' : 'date';
   let dateV = (phase==='post' ? (it.v && it.v.data && it.v.data.date) : e.data[dateKey]) || (it.at && it.at.slice(0,10) <= todayISO() ? it.at.slice(0,10) : '') || todayISO();
   const ageAt = d => p.birth_year && isoOk(d) ? Number(d.slice(0,4)) - p.birth_year : null;
@@ -1712,8 +1728,8 @@ function cbItemModal(key){
       if(k==='tx_target_se' && auto.tgt) return '<span style="color:var(--blue,#1F5C99)">nomogram: target by age</span>';
       if(k==='tx_adjustment' && auto.adj) return '<span style="color:var(--blue,#1F5C99)">nomogram: from the table</span>';
       if(k==='tx_rsb' && e.data.procedure==='CLEAR') return auto.rsb ? '<span style="color:var(--blue,#1F5C99)">auto = pachymetry − cap − lenticule</span>' : 'typed (auto = pachymetry − cap − lenticule)'; }
-    if(k==='pre_km') return 'blank = (K1+K2)/2';
-    if(k==='pre_k2_axis') return 'blank = K1 axis + 90';
+    if(k==='pre_km') return auto.km ? '<span style="color:var(--blue,#1F5C99)">auto = (K1 + K2) / 2</span>' : 'typed (auto = (K1 + K2) / 2)';
+    if(k==='pre_k2_axis') return auto.k2ax ? '<span style="color:var(--blue,#1F5C99)">auto = K1 axis + 90</span>' : 'typed (auto = K1 axis + 90)';
     return '';
   };
   const m = openModal(`${title} · ${e.side}`, '<div id="cbIm"></div>', {xl:true}), box = $('#cbIm', m);
@@ -1752,7 +1768,9 @@ function cbItemModal(key){
     box.querySelectorAll('[data-st]').forEach(b=>b.onclick = ()=>{ Object.assign(V, cbRead(box)); const d = $('#cbDate', box); if(d) dateV = d.value; state = b.dataset.st; E = {}; draw(); });
     box.querySelectorAll('[data-cbup]').forEach(b=>b.onclick = ()=>{ const [ue, us, um] = b.dataset.cbup.split('|'); openUpload(p.id, {eye:ue, stage:us, modality:um}); });
     box.querySelectorAll('[data-f]').forEach(el=>{ const k = el.dataset.f;
-      el.addEventListener('input', ev => { if(!ev.isTrusted) return; if(['tx_S','tx_C','tx_A'].includes(k)) auto.tx = false; if(k==='tx_target_se') auto.tgt = false; if(k==='tx_adjustment') auto.adj = false; if(k==='tx_rsb') auto.rsb = false; });
+      el.addEventListener('input', ev => { if(['pre_k1','pre_k2','pre_k1_axis'].includes(k)) kAutos();
+        if(k==='pre_k2_axis'){ auto.k2ax = el.value.trim()===''; kAutos(); } if(k==='pre_km'){ auto.km = el.value.trim()===''; kAutos(); }
+        if(!ev.isTrusted) return; if(['tx_S','tx_C','tx_A'].includes(k)) auto.tx = false; if(k==='tx_target_se') auto.tgt = false; if(k==='tx_adjustment') auto.adj = false; if(k==='tx_rsb') auto.rsb = false; });
       if(['surgeon_id','tx_S','tx_C','tx_target_C','clear_cap_thickness','clear_lent_thickness'].includes(k)) el.addEventListener('change', ()=>{ if(window.cbRxClose) cbRxClose(); Object.assign(V, cbRead(box)); dateV = $('#cbDate', box).value;
         if(k==='surgeon_id' && V.device_serial){ const ok = devicesFor(L, L.surgeons.find(s=>s.name===V.surgeon_id)).map(deviceValue); if(!ok.includes(V.device_serial)) V.device_serial = ''; }
         const y = m.querySelector('.mb') ? m.querySelector('.mb').scrollTop : 0; draw(); if(m.querySelector('.mb')) m.querySelector('.mb').scrollTop = y; }); });
@@ -1775,7 +1793,7 @@ function cbItemModal(key){
       if(!er && !isTx && cur && cur!==d && sharedN) w += `${w?'<br>':''}<span class="muted">Also changes the date of the ${sharedN} other card(s) of this ${phase==='pre'?'pre-op':'visit'}.</span>`;
       cbSetErr(di.closest('[data-ff]'), er); if(msg) msg.innerHTML = w; return er; };
     const di = $('#cbDate', box); if(di){ di.addEventListener('input', dateCheck); di.addEventListener('change', ()=>{ if(isTx){ Object.assign(V, cbRead(box)); dateV = di.value; draw(); } }); dateCheck(); }
-    cbWireLive(box, F);
+    cbWireLive(box, F); kAutos();
     const ok = $('#cbOk', box); if(ok) ok.onclick = () => save().catch(err=>toast(errText(err), true));
     const del = $('#cbDel', box); if(del) del.onclick = async () => {
       try{ await cbPatchPlan(e, P=>{ if(phase==='pre'){ P.pre = P.pre.filter(t=>t!==type); delete P.at[type]; } else { P.post[stage] = (P.post[stage]||[]).filter(t=>t!==type); } return P; });
