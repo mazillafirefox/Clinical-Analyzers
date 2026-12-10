@@ -1698,7 +1698,17 @@ function cbItemModal(key){
     if(V.tx_S==='' && V.tx_C==='' && e.data.pre_S!=null){ V.tx_S = fmtNum(EF.tx_S, e.data.pre_S); V.tx_C = fmtNum(EF.tx_C, e.data.pre_C); V.tx_A = e.data.pre_A!=null ? String(e.data.pre_A) : ''; auto.tx = true; }
     if(e.data.procedure==='CLEAR'){ auto.tgt = V.tx_target_se==='' || V.tx_target_se==='0' || V.tx_target_se==='0.00'; auto.adj = V.tx_adjustment===''; }
     if(V.tx_target_se==='') V.tx_target_se = '0.00'; if(V.tx_target_C==='') V.tx_target_C = '0.00';
-    auto.rsb = V.tx_rsb==='';
+  }
+  /* CLEAR: thinnest pachymetry = cap + lenticule + RSB — whichever of lenticule / RSB you leave blank follows the other */
+  if(isTx){ auto.rsb = V.tx_rsb===''; auto.lent = V.clear_lent_thickness===''; }
+  const pachy = numVal(e.data.pre_pachy_thin);
+  function rst(Vx){                                     /* returns what to fill, from the values in Vx */
+    if(e.data.procedure!=='CLEAR' || pachy===null) return {};
+    const cap = numVal(Vx.clear_cap_thickness), len = numVal(Vx.clear_lent_thickness), rsb = numVal(Vx.tx_rsb);
+    if(cap===null) return {};
+    if(auto.rsb && !auto.lent && len!==null) return {tx_rsb: String(pachy - cap - len)};
+    if(auto.lent && !auto.rsb && rsb!==null){ const l = pachy - cap - rsb; return l > 0 ? {clear_lent_thickness: String(l)} : {bad:`pachymetry − cap − RSB = ${l} µm`}; }
+    return {};
   }
   /* topo: K2 axis = K1 axis + 90 and Km = (K1+K2)/2, filled in while you type until you type over them */
   const k2ax = a => a===null ? '' : String((a+90)%180 || 180), kmOf = (a, b) => a===null || b===null ? '' : (Math.round((a+b)/2*100)/100).toFixed(2);
@@ -1713,6 +1723,25 @@ function cbItemModal(key){
     const d = eyeDerived(cbDV(true), p), set = (id, v) => { const c = $('#'+id, box); if(c) c.textContent = v===null||v===undefined ? '–' : f2(v); };
     set('cb_txSE', d.txSE); set('cb_tS', d.tS); set('cb_adjSE', numVal(cbDV(true).tx_adjustment));
     const r = $('#cb_lc', box); r.innerHTML = `<th scope="row">Laser correction</th>${lcCells(d.lc)}<td class="gap"></td><td class="small muted">= entered − target + adjustment<br>compare with “Total Correction” on the laser</td>`;
+  };
+  function cbRstHint(which){
+    const blue = t => `<span style="color:var(--blue,#1F5C99)">${t}</span>`;
+    if(pachy===null) return which==='rsb' ? 'auto needs the pre-op thinnest pachymetry (Topo/Tomo card)' : '';
+    if(which==='rsb') return auto.rsb ? blue(`auto = pachymetry ${pachy} − cap − lenticule`) : `typed (auto = pachymetry ${pachy} − cap − lenticule)`;
+    return auto.lent ? blue(`auto = pachymetry ${pachy} − cap − RSB`) : `typed (or leave blank: pachymetry ${pachy} − cap − RSB)`;
+  }
+  const rstLive = () => {
+    if(!isTx || e.data.procedure!=='CLEAR') return;
+    const cur = cbRead(box), r = rst(cur), set = (k, v) => { const i = box.querySelector(`[data-f="${k}"]`); if(i) i.value = v; };
+    if(r.tx_rsb!==undefined) set('tx_rsb', r.tx_rsb);
+    if(r.clear_lent_thickness!==undefined) set('clear_lent_thickness', r.clear_lent_thickness);
+    const h = k => box.querySelector(`[data-hint="${k}"]`);
+    if(h('tx_rsb')) h('tx_rsb').innerHTML = cbRstHint('rsb');
+    if(h('clear_lent_thickness')) h('clear_lent_thickness').innerHTML = r.bad ? `<span style="color:var(--bad)">⚠ ${esc(r.bad)}: check the values</span>` : cbRstHint('lent');
+    /* both typed: say when they do not add up */
+    const now = cbRead(box), cap = numVal(now.clear_cap_thickness), len = numVal(now.clear_lent_thickness), rsb = numVal(now.tx_rsb);
+    if(!auto.rsb && !auto.lent && pachy!==null && cap!==null && len!==null && rsb!==null && pachy - cap - len !== rsb && h('tx_rsb'))
+      h('tx_rsb').innerHTML = `<span style="color:var(--warn)">⚠ pachymetry ${pachy} − cap ${cap} − lenticule ${len} = ${pachy-cap-len}, not ${rsb}</span>`;
   };
   const kAutos = () => {
     if(!(type==='topo' && phase==='pre')) return;
@@ -1733,15 +1762,15 @@ function cbItemModal(key){
     if(auto.tgt){ const t = a.t!==null ? a.t : (ageAt(dateV) > 40 ? 0 : null); if(t!==null) V.tx_target_se = fmtNum(EF.tx_target_se, t + (numVal(V.tx_target_C) ?? 0)/2); }
     const n = nomoAdjust(V);
     if(auto.adj && n.adj!==null){ V.tx_adjustment = fmtNum(EF.tx_adjustment, n.adj); if(!V.nomogram_version) V.nomogram_version = NOMO.label; }
-    const pa = numVal(e.data.pre_pachy_thin), cap = numVal(V.clear_cap_thickness), len = numVal(V.clear_lent_thickness);
-    if(auto.rsb && pa!==null && cap!==null && len!==null) V.tx_rsb = String(pa - cap - len);
+    const r = rst(V); if(r.tx_rsb) V.tx_rsb = r.tx_rsb; if(r.clear_lent_thickness) V.clear_lent_thickness = r.clear_lent_thickness;
     return {a, n};
   };
   const hintOf = k => {
     if(isTx){ if(['tx_S','tx_C','tx_A'].includes(k) && auto.tx) return '<span style="color:var(--blue,#1F5C99)">copied from the pre-op manifest refraction</span>';
       if(k==='tx_target_se' && auto.tgt) return '<span style="color:var(--blue,#1F5C99)">nomogram: target by age</span>';
       if(k==='tx_adjustment' && auto.adj) return '<span style="color:var(--blue,#1F5C99)">nomogram: from the table</span>';
-      if(k==='tx_rsb' && e.data.procedure==='CLEAR') return auto.rsb ? '<span style="color:var(--blue,#1F5C99)">auto = pachymetry − cap − lenticule</span>' : 'typed (auto = pachymetry − cap − lenticule)'; }
+      if(k==='tx_rsb' && e.data.procedure==='CLEAR') return cbRstHint('rsb');
+      if(k==='clear_lent_thickness') return cbRstHint('lent'); }
     if(k==='pre_km') return auto.km ? '<span style="color:var(--blue,#1F5C99)">auto = (K1 + K2) / 2</span>' : 'typed (auto = (K1 + K2) / 2)';
     if(k==='pre_k2_axis') return auto.k2ax ? '<span style="color:var(--blue,#1F5C99)">auto = K1 axis + 90</span>' : 'typed (auto = K1 axis + 90)';
     return '';
@@ -1815,9 +1844,11 @@ function cbItemModal(key){
     box.querySelectorAll('[data-cbup]').forEach(b=>b.onclick = ()=>{ const [ue, us, um] = b.dataset.cbup.split('|'); openUpload(p.id, {eye:ue, stage:us, modality:um}); });
     box.querySelectorAll('[data-f]').forEach(el=>{ const k = el.dataset.f;
       el.addEventListener('input', ev => { if(['pre_k1','pre_k2','pre_k1_axis'].includes(k)) kAutos(); if(isTx) txCalc();
+        if(k==='tx_rsb' || k==='clear_lent_thickness'){ const typed = el.value.trim()!==''; if(k==='tx_rsb') auto.rsb = !typed; else auto.lent = !typed; }
+        if(['tx_rsb','clear_lent_thickness','clear_cap_thickness'].includes(k)) rstLive();
         if(k==='pre_k2_axis'){ auto.k2ax = el.value.trim()===''; kAutos(); } if(k==='pre_km'){ auto.km = el.value.trim()===''; kAutos(); }
-        if(!ev.isTrusted) return; if(['tx_S','tx_C','tx_A'].includes(k)) auto.tx = false; if(k==='tx_target_se') auto.tgt = false; if(k==='tx_adjustment') auto.adj = false; if(k==='tx_rsb') auto.rsb = false; });
-      if(['surgeon_id','tx_S','tx_C','tx_target_C','clear_cap_thickness','clear_lent_thickness'].includes(k)) el.addEventListener('change', ()=>{ if(window.cbRxClose) cbRxClose(); Object.assign(V, cbRead(box)); dateV = $('#cbDate', box).value;
+        if(!ev.isTrusted) return; if(['tx_S','tx_C','tx_A'].includes(k)) auto.tx = false; if(k==='tx_target_se') auto.tgt = false; if(k==='tx_adjustment') auto.adj = false; });
+      if(['surgeon_id','tx_S','tx_C','tx_target_C'].includes(k)) el.addEventListener('change', ()=>{ if(window.cbRxClose) cbRxClose(); Object.assign(V, cbRead(box)); dateV = $('#cbDate', box).value;
         if(k==='surgeon_id' && V.device_serial){ const ok = devicesFor(L, L.surgeons.find(s=>s.name===V.surgeon_id)).map(deviceValue); if(!ok.includes(V.device_serial)) V.device_serial = ''; }
         const y = m.querySelector('.mb') ? m.querySelector('.mb').scrollTop : 0; draw(); if(m.querySelector('.mb')) m.querySelector('.mb').scrollTop = y; }); });
     const at = $('#cbAt', box);
@@ -1839,7 +1870,7 @@ function cbItemModal(key){
       if(!er && !isTx && cur && cur!==d && sharedN) w += `${w?'<br>':''}<span class="muted">Also changes the date of the ${sharedN} other card(s) of this ${phase==='pre'?'pre-op':'visit'}.</span>`;
       cbSetErr(di.closest('[data-ff]'), er); if(msg) msg.innerHTML = w; return er; };
     const di = $('#cbDate', box); if(di){ di.addEventListener('input', dateCheck); di.addEventListener('change', ()=>{ if(isTx){ Object.assign(V, cbRead(box)); dateV = di.value; draw(); } }); dateCheck(); }
-    cbWireLive(box, F); kAutos();
+    cbWireLive(box, F); kAutos(); rstLive();
     const ok = $('#cbOk', box); if(ok) ok.onclick = () => save().catch(err=>toast(errText(err), true));
     const del = $('#cbDel', box); if(del) del.onclick = async () => {
       try{ await cbPatchPlan(e, P=>{ if(phase==='pre'){ P.pre = P.pre.filter(t=>t!==type); delete P.at[type]; } else { P.post[stage] = (P.post[stage]||[]).filter(t=>t!==type); } return P; });
