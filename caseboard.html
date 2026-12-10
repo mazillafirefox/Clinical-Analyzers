@@ -555,6 +555,10 @@ tr.catrow.off td{color:#8A8A8A}
 .cbmt td{vertical-align:top}
 .cbmt td.bad select,.cbmt td.bad input{border-color:var(--bad)}
 .cbmt .err{display:block;color:var(--bad);font-size:11.5px;font-weight:600}
+.cbpop [data-v].zero{border-top:1px dashed var(--rule);border-bottom:1px dashed var(--rule)}
+#modal .rxc{font-variant-numeric:tabular-nums}
+#modal .cb input.rxc{padding-right:30px !important;text-align:right}
+.cbdate>.hint{font-size:11.5px;color:var(--muted);margin:2px 0 4px}
 </style>
 </head>
 <body>
@@ -1569,16 +1573,85 @@ function cbCheck(fields, vals, phase){
   if(out.iop===undefined) delete out.iop_m;
   return {E, out};
 }
+/* refraction as a combobox: pick from a list in a sensible range, or type any value the registry accepts.
+   [from, to, step, value the list opens at] */
+const CB_RX = {};
+(()=>{ const set = (keys, r) => keys.split(' ').forEach(k=>{ CB_RX[k] = r; });
+  set('pre_S pre_cyc_S pre_ar_S', [-12, 6, 0.25, -3]);        /* pre-op sphere */
+  set('pre_C pre_cyc_C pre_ar_C', [-6, 0, 0.25, -0.75]);       /* pre-op cylinder (minus) */
+  set('S ar_S', [-3, 3, 0.25, 0]);                             /* follow-up sphere */
+  set('C ar_C', [-3, 0, 0.25, 0]);                             /* follow-up cylinder */
+  set('tx_S', [-12, 6, 0.25, -3]); set('tx_C', [-6, 0, 0.25, -0.75]);
+  set('tx_target_se', [-2, 2, 0.25, 0]); set('tx_target_C', [-2, 0, 0.25, 0]);
+  set('tx_adjustment', [-1, 1, 0.1, 0]);
+  set('pre_A pre_cyc_A pre_ar_A A ar_A tx_A tx_target_A', [5, 180, 5, 90]);   /* axis: every 5°, any whole degree can be typed */
+})();
+function cbRxList(k){ const r = CB_RX[k]; if(!r) return null; const [a, b, st] = r, out = [];
+  for(let i = 0, v = a; v <= b + 1e-9; i++, v = Math.round((a + i*st)*100)/100) out.push(v);
+  return out; }
+function cbRxText(f, v){ return f.t==='int' ? String(v) : fmtNum(f, v); }
 function cbFieldHtml(f, val, err, hint){
   const m = f.l.match(UNIT_RE), name = m ? f.l.replace(UNIT_RE,'') : f.l;
+  const ctl = CB_RX[f.k] && !f.k.includes('__')
+    ? `<span class="cb"><input type="text" class="numin rxc" id="f_${f.k}" data-f="${f.k}" value="${esc(val===undefined||val===null?'':((f.t==='num'||f.t==='int') && String(val).trim()!=='' ? fmtNum(f, val) : val))}" inputmode="decimal" autocomplete="off" role="combobox" aria-expanded="false"><button type="button" class="cbb rxb" tabindex="-1" aria-label="Choose a value">▾</button></span>`
+    : inputHtml(f, val);
   return `<div class="f${f.wide?' wide':''}${err?' bad':''}" data-ff="${f.k}"><label for="f_${f.k}">${esc(name)}${f.req?' <b>*</b>':''}</label>
-    <div class="ri">${inputHtml(f, val)}${m?`<span class="u">${esc(m[1])}</span>`:''}</div>${hint?`<span class="hint" data-hint="${f.k}">${hint}</span>`:''}<span class="err">${err?esc(err):''}</span></div>`;
+    <div class="ri">${ctl}${m?`<span class="u">${esc(m[1])}</span>`:''}</div>${hint?`<span class="hint" data-hint="${f.k}">${hint}</span>`:''}<span class="err">${err?esc(err):''}</span></div>`;
 }
+/* the list: ▾ or Alt+↓ opens it at the current value; typing narrows it; ↑/↓ + Enter picks.
+   Closed, ↑/↓ still step ±0.25 as in the registry. */
+(function cbRxCombo(){
+  let pop = null, inp = null, hi = -1, items = [];
+  const fieldOf = i => { const k = i.dataset.f; return (typeof EF!=='undefined' && EF[k]) || (typeof VF!=='undefined' && VF[k]) || null; };
+  const close = () => { if(pop){ pop.remove(); pop = null; } if(inp) inp.setAttribute('aria-expanded','false'); inp = null; hi = -1; };
+  const norm = s => String(s||'').trim().replace(/[−–]/g,'-').replace(',', '.');
+  function open(i, filter){
+    if(inp!==i) close(); inp = i; i.setAttribute('aria-expanded','true');
+    const f = fieldOf(i), all = cbRxList(i.dataset.f) || [], r = CB_RX[i.dataset.f];
+    let list = all;
+    const t = filter ? norm(i.value) : '';
+    if(t && t!=='-' && t!=='+'){ const bare = t.replace(/^[+-]/,''), signed = /^[+-]/.test(t);
+      list = all.filter(v=>{ const s = cbRxText(f, v).replace(/^[+]/,''); return signed ? cbRxText(f, v).startsWith(t) || s.startsWith(t) : s.replace(/^-/,'').startsWith(bare); }); }
+    items = list.length ? list : all;
+    if(!pop){ pop = document.createElement('div'); pop.className = 'cbpop'; pop.setAttribute('role','listbox'); document.body.appendChild(pop);
+      pop.addEventListener('mousedown', ev => { ev.preventDefault(); const o = ev.target.closest('[data-v]'); if(o) pick(o.dataset.v); }); }
+    const cur = numVal(i.value), at = cur!==null ? cur : r[3];
+    hi = items.reduce((b, v, k) => Math.abs(v-at) < Math.abs(items[b]-at) ? k : b, 0);
+    pop.innerHTML = items.map((v,k)=>`<div role="option" data-v="${esc(cbRxText(f, v))}" class="${k===hi?'on':''}${v===0 && f.t!=='int'?' zero':''}">${esc(cbRxText(f, v))}</div>`).join('');
+    place(); const on = pop.querySelector('.on'); if(on) on.scrollIntoView({block:'center'});
+  }
+  function place(){ const r = inp.getBoundingClientRect(), below = innerHeight - r.bottom > 270;
+    Object.assign(pop.style, {left:r.left+'px', top: below ? (r.bottom+2)+'px' : 'auto', bottom: below ? 'auto' : (innerHeight - r.top + 2)+'px', minWidth:r.width+'px'}); }
+  function move(d){ if(!pop) return; hi = Math.max(0, Math.min(items.length-1, hi + d)); pop.querySelectorAll('[data-v]').forEach((o,k)=>o.classList.toggle('on', k===hi)); const on = pop.querySelector('.on'); on && on.scrollIntoView({block:'nearest'}); }
+  function pick(v){ const i = inp; if(!i) return; i.value = v; close(); i.focus();
+    i.dispatchEvent(new Event('input', {bubbles:true})); i.dispatchEvent(new Event('change', {bubbles:true})); }
+  document.addEventListener('mousedown', ev => {
+    const b = ev.target.closest && ev.target.closest('.rxb');
+    if(b){ ev.preventDefault(); const i = b.parentNode.querySelector('input.rxc'); if(!i) return; if(pop && inp===i) close(); else { i.focus({preventScroll:true}); open(i, false); } return; }
+    if(pop && !ev.target.closest('.cbpop') && ev.target!==inp) close(); });
+  document.addEventListener('input', ev => { const i = ev.target; if(i.classList && i.classList.contains('rxc') && document.activeElement===i && ev.isTrusted) open(i, true); });
+  document.addEventListener('keydown', ev => {
+    const i = ev.target; if(!(i.classList && i.classList.contains('rxc'))) return;
+    if(!pop || inp!==i){ if((ev.key==='ArrowDown' && ev.altKey) || ev.key==='F4'){ ev.preventDefault(); ev.stopPropagation(); open(i, false); } return; }
+    if(ev.key==='ArrowDown'){ ev.preventDefault(); ev.stopPropagation(); move(1); }
+    else if(ev.key==='ArrowUp'){ ev.preventDefault(); ev.stopPropagation(); move(-1); }
+    else if(ev.key==='PageDown'){ ev.preventDefault(); ev.stopPropagation(); move(8); }
+    else if(ev.key==='PageUp'){ ev.preventDefault(); ev.stopPropagation(); move(-8); }
+    else if(ev.key==='Enter'){ ev.preventDefault(); ev.stopPropagation(); if(hi>=0) pick(pop.querySelectorAll('[data-v]')[hi].dataset.v); else close(); }
+    else if(ev.key==='Escape'){ ev.stopPropagation(); close(); }
+    else if(ev.key==='Tab') close();
+  }, true);
+  document.addEventListener('focusout', ev => { if(ev.target===inp) setTimeout(()=>{ if(inp && document.activeElement!==inp) close(); }, 0); });
+  window.addEventListener('scroll', ev => { if(pop && inp && ev.target!==pop) place(); }, true);
+  window.cbRxClose = close;
+})();
 const cbRead = m => Object.fromEntries([...m.querySelectorAll('[data-f]')].map(i=>[i.dataset.f, i.value.trim()]));
 function cbSetErr(box, e){ if(!box) return; box.classList.toggle('bad', !!e); let s = box.querySelector('.err'); if(!s){ s = document.createElement('span'); s.className = 'err'; box.appendChild(s); } s.textContent = e || ''; }
 function cbMark(m, E){ m.querySelectorAll('[data-ff]').forEach(box=>cbSetErr(box, E[box.dataset.ff])); }
 /* live: wrong characters at once, the rest when leaving; numbers formatted on leaving; ↑/↓ ±0.25 on refraction */
-function cbWireLive(m, F){
+function cbWireLive(m, F0){
+  m._cbF = F0; if(m._cbWired) return; m._cbWired = true;     /* once per modal: draw() runs again on every change */
+  const F = new Proxy({}, {get:(_, k)=>m._cbF[k]});
   m.addEventListener('input', ev => { const i = ev.target, f = i.dataset && F[i.dataset.f]; if(!f || f.t==='sel') return;
     let e = fieldErr(f, i.value); if(e && (LIVE_LATER.test(e) || f.t==='va' || f.t==='date')) e = '';
     const box = i.closest('[data-ff]'); cbSetErr(box, e); });
@@ -1680,7 +1753,7 @@ function cbItemModal(key){
     box.querySelectorAll('[data-cbup]').forEach(b=>b.onclick = ()=>{ const [ue, us, um] = b.dataset.cbup.split('|'); openUpload(p.id, {eye:ue, stage:us, modality:um}); });
     box.querySelectorAll('[data-f]').forEach(el=>{ const k = el.dataset.f;
       el.addEventListener('input', ev => { if(!ev.isTrusted) return; if(['tx_S','tx_C','tx_A'].includes(k)) auto.tx = false; if(k==='tx_target_se') auto.tgt = false; if(k==='tx_adjustment') auto.adj = false; if(k==='tx_rsb') auto.rsb = false; });
-      if(['surgeon_id','tx_S','tx_C','tx_target_C','clear_cap_thickness','clear_lent_thickness'].includes(k)) el.addEventListener('change', ()=>{ Object.assign(V, cbRead(box)); dateV = $('#cbDate', box).value;
+      if(['surgeon_id','tx_S','tx_C','tx_target_C','clear_cap_thickness','clear_lent_thickness'].includes(k)) el.addEventListener('change', ()=>{ if(window.cbRxClose) cbRxClose(); Object.assign(V, cbRead(box)); dateV = $('#cbDate', box).value;
         if(k==='surgeon_id' && V.device_serial){ const ok = devicesFor(L, L.surgeons.find(s=>s.name===V.surgeon_id)).map(deviceValue); if(!ok.includes(V.device_serial)) V.device_serial = ''; }
         const y = m.querySelector('.mb') ? m.querySelector('.mb').scrollTop : 0; draw(); if(m.querySelector('.mb')) m.querySelector('.mb').scrollTop = y; }); });
     const at = $('#cbAt', box);
