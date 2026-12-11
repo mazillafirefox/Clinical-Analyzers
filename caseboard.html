@@ -562,6 +562,9 @@ tr.catrow.off td{color:#8A8A8A}
 #modal table.rx td[data-ff] .cb input{min-width:84px}
 #modal table.rx td .err:empty{display:none}
 #modal .cols3 .rf .ri{display:flex;align-items:center;gap:6px}
+.cbvaov{position:fixed;inset:0;z-index:300;background:rgba(30,32,36,.45);display:flex;align-items:flex-start;justify-content:center;padding:60px 16px}
+.cbvaov .md{background:#fff;border-radius:12px;max-width:520px;width:100%;box-shadow:0 12px 40px rgba(0,0,0,.25)}
+.cbvaov .mh{padding:14px 18px 0} .cbvaov .mh h2{margin:0;font-size:17px} .cbvaov .mb{padding:12px 18px 16px}
 </style>
 </head>
 <body>
@@ -1677,6 +1680,36 @@ function cbFilesHtml(p, e, stage, maps){
     ${maps ? `<button class="btn sm" data-cb="compare" data-eye="${e.id}">Compare maps…</button>` : ''}</div>`;
 }
 
+/* ---------------- VA typed outside the chart list: the registry's check, as a pop-up over the card ---------------- */
+CB.vaOk = new Set();
+const cbVaKey = (scope, i) => `${scope}|${i.dataset.f}|${vaNorm(i.value)}`;
+function cbVaNeeds(scope, i){
+  const v = vaNorm(i.value); if(!v) return false;
+  if(VA_CHOICES.some(c=>c.toUpperCase()===v)) return false;
+  if(vaToLogMAR(v,'Auto')===null) return false;                 /* not a valid VA: the field shows its own error */
+  return !CB.vaOk.has(cbVaKey(scope, i));
+}
+function cbVaAsk(scope, i, then){
+  const v = vaNorm(i.value), {html, alt} = vaExplain(v), lab = (i.closest('[data-ff]')||{}).querySelector ? (i.closest('[data-ff]').querySelector('label')||{}).textContent||'' : '';
+  const old = $('#cbVaOv'); if(old) old.remove();
+  const ov = document.createElement('div'); ov.id = 'cbVaOv'; ov.className = 'cbvaov';
+  ov.innerHTML = `<div class="md" role="dialog" aria-modal="true"><div class="mh"><h2>Check the visual acuity${lab?` · ${esc(lab.replace('*','').trim())}`:''}</h2></div>
+    <div class="mb"><div class="vaex"><div class="big">${esc(v)}</div>${html}<p>Did the patient really read <b>${esc(v)}</b>?</p></div>
+    <div class="actions" style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button class="btn" data-cbvax="edit">Change it</button>${alt?`<button class="btn" data-cbvax="alt">Use ${esc(alt)}</button>`:''}<button class="btn pri" data-cbvax="ok">Yes, record ${esc(v)}</button></div></div></div>`;
+  document.body.appendChild(ov);
+  const done = k => { ov.remove();
+    if(k==='ok'){ CB.vaOk.add(cbVaKey(scope, i)); i.focus(); if(then) then(); }
+    else if(k==='alt'){ i.value = alt; CB.vaOk.add(cbVaKey(scope, i)); i.dispatchEvent(new Event('input', {bubbles:true})); i.focus(); if(then) then(); }
+    else { i.focus(); i.select(); } };
+  ov.addEventListener('click', ev => { const b = ev.target.closest('[data-cbvax]'); if(b) done(b.dataset.cbvax); });
+  ov.addEventListener('keydown', ev => { if(ev.key==='Escape'){ ev.preventDefault(); ev.stopPropagation(); done('edit'); }
+    else if(ev.key==='Enter'){ ev.preventDefault(); ev.stopPropagation(); const b = ev.target.closest && ev.target.closest('[data-cbvax]'); done(b ? b.dataset.cbvax : 'ok'); } }, true);
+  const y = ov.querySelector('[data-cbvax=ok]'); const grab = () => { if(y.isConnected && !ov.contains(document.activeElement)) y.focus(); };
+  grab(); setTimeout(grab, 0); setTimeout(grab, 60);
+}
+/* true = a pop-up is shown (the save waits for the answer) */
+function cbVaGate(scope, box, then){ const i = [...box.querySelectorAll('input.va')].find(x=>cbVaNeeds(scope, x)); if(i){ cbVaAsk(scope, i, then); return true; } return false; }
+
 /* ---------------- one card: schedule, record, did not attend ---------------- */
 function cbItemModal(key){
   const [eid, phase, type, stage] = key.split('|');
@@ -1776,6 +1809,9 @@ function cbItemModal(key){
     return '';
   };
   const m = openModal(`${title} · ${e.side}`, '<div id="cbIm"></div>', {xl:true}), box = $('#cbIm', m);
+  const vaScope = `${e.id}|${phase}|${stage||''}`;
+  fields.filter(f=>f.t==='va' && V[f.k]).forEach(f=>CB.vaOk.add(`${vaScope}|${f.k}|${vaNorm(V[f.k])}`));
+  box.addEventListener('change', ev => { const i = ev.target; if(i.classList && i.classList.contains('va') && !$('#cbVaOv') && cbVaNeeds(vaScope, i)) cbVaAsk(vaScope, i); });
   const sts = [['todo','To do'],['sched','Scheduled'],['done','Done']].concat(phase==='post' ? [['dna','Did not attend']] : []);
   let dateCheck = () => '';
   const draw = () => {
@@ -1871,7 +1907,8 @@ function cbItemModal(key){
       cbSetErr(di.closest('[data-ff]'), er); if(msg) msg.innerHTML = w; return er; };
     const di = $('#cbDate', box); if(di){ di.addEventListener('input', dateCheck); di.addEventListener('change', ()=>{ if(isTx){ Object.assign(V, cbRead(box)); dateV = di.value; draw(); } }); dateCheck(); }
     cbWireLive(box, F); kAutos(); rstLive();
-    const ok = $('#cbOk', box); if(ok) ok.onclick = () => save().catch(err=>toast(errText(err), true));
+    const ok = $('#cbOk', box); if(ok) ok.onclick = () => { const go = () => save().catch(err=>toast(errText(err), true));
+      if(state==='done' && cbVaGate(vaScope, box, () => ok.click())) return; go(); };
     const del = $('#cbDel', box); if(del) del.onclick = async () => {
       try{ await cbPatchPlan(e, P=>{ if(phase==='pre'){ P.pre = P.pre.filter(t=>t!==type); delete P.at[type]; } else { P.post[stage] = (P.post[stage]||[]).filter(t=>t!==type); } return P; });
         await reloadPatient(p.id); closeModal(); render(); toast(`${title} ${e.side} removed from the case`); }catch(err){ toast(errText(err), true); } };
