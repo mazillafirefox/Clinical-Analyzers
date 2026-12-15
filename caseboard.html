@@ -1880,6 +1880,8 @@ function cbItemModal(key){
     box.querySelectorAll('[data-cbup]').forEach(b=>b.onclick = ()=>{ const [ue, us, um] = b.dataset.cbup.split('|'); openUpload(p.id, {eye:ue, stage:us, modality:um}); });
     box.querySelectorAll('[data-f]').forEach(el=>{ const k = el.dataset.f;
       el.addEventListener('input', ev => { if(['pre_k1','pre_k2','pre_k1_axis'].includes(k)) kAutos(); if(isTx) txCalc();
+        /* IOP: typing a reading with no method chosen fills in the usual method (as in the registry) */
+        if((k==='iop' || k==='pre_iop') && el.value.trim()){ const mm = box.querySelector(`[data-f="${k}_m"]`); if(mm && !mm.value){ mm.value = IOP_DEFAULT; mm.dispatchEvent(new Event('change', {bubbles:true})); } }
         if(k==='tx_rsb' || k==='clear_lent_thickness'){ const typed = el.value.trim()!==''; if(k==='tx_rsb') auto.rsb = !typed; else auto.lent = !typed; }
         if(['tx_rsb','clear_lent_thickness','clear_cap_thickness'].includes(k)) rstLive();
         if(k==='pre_k2_axis'){ auto.k2ax = el.value.trim()===''; kAutos(); } if(k==='pre_km'){ auto.km = el.value.trim()===''; kAutos(); }
