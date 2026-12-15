@@ -1529,7 +1529,7 @@ const EYE_SECTIONS = [
     {k:'tx_optical_zone', l:'Optical zone (mm)', t:'num', dp:2, min:4, max:10},
     {k:'tx_suction_time', l:'Suction time (s)', t:'int', min:0, max:600},
     {k:'tx_treatment_time', l:'Treatment time (s)', t:'int', min:0, max:600},
-    {k:'tx_suction_ring', l:'Suction ring (mm)', t:'sel', opts:['','8.5','9','9.5']},
+    {k:'tx_suction_ring', l:'Suction ring (mm)', t:'sel', opts:['','8.5','9.0','9.5','10.0']},
     {k:'tx_power_ant', l:'Anterior (%)', t:'int', min:1, max:200, only:'CLEAR'},
     {k:'tx_power_post_c', l:'Posterior center (%)', t:'int', min:1, max:200, only:'CLEAR'},
     {k:'tx_power_post_p', l:'Posterior periphery (%)', t:'int', min:1, max:200, only:'CLEAR'},
@@ -1589,6 +1589,18 @@ function syncTargetSE(V){ if(!('tx_target_S' in V)) return V;
   if(String(V.tx_target_S??'').trim()!=='' && S0===null) return V;      /* typing error: leave it to the check */
   V.tx_target_se = fmtNum(EF.tx_target_se, r2((S0 ?? 0) + (C0 ?? 0)/2)); return V; }
 const targetSOf = V => { const se = numVal(V.tx_target_se); return se===null ? '' : fmtNum(EF.tx_target_S, r2(se - (numVal(V.tx_target_C) ?? 0)/2)); };
+/* suction ring: one decimal (older records saved 9 → 9.0); the same ring for both eyes of a patient */
+const ringFmt = v => { const n = numVal(v); return n===null ? '' : n.toFixed(1); };
+const otherEyeRing = (pid, eyeId) => { const o = S.eyes.find(x=>x.patient_id===pid && x.id!==eyeId && ringFmt(x.data && x.data.tx_suction_ring)); return o ? ringFmt(o.data.tx_suction_ring) : ''; };
+/* after saving a ring on one eye: the other eye of the patient gets it too when it has none yet */
+async function ringToOther(pid, eyeId, ring){
+  ring = ringFmt(ring); if(!ring) return;
+  const o = S.eyes.find(x=>x.patient_id===pid && x.id!==eyeId); if(!o || ringFmt(o.data.tx_suction_ring)) return;
+  const r0 = await S.sb.from('eyes').select('data').eq('id', o.id).maybeSingle(); if(r0.error || !r0.data) return;
+  const data = {...(r0.data.data||{})}; if(ringFmt(data.tx_suction_ring)) return;
+  data.tx_suction_ring = ring; delete data.side;
+  const r = await S.sb.from('eyes').update({data}).eq('id', o.id); if(r.error) toast(errText(r.error), true);
+}
 /* treatment entered: target and adjustment not set are 0 (and saved as 0) */
 function txZeroDefaults(out){
   if(out.tx_S===undefined && out.tx_C===undefined) return out;
@@ -1806,6 +1818,7 @@ function viewEyeForm(pid, side){
     if(!e && other && !meds.length) meds = medsOf(other.data).map(m=>({...m, id:newMedRow()}));
     delete d.meds;
     const vals = Object.fromEntries(Object.entries(d).map(([k,v])=>[k, v===null||v===undefined?'':String(v)]));
+    vals.tx_suction_ring = ringFmt(vals.tx_suction_ring) || otherEyeRing(pid, e && e.id);      /* same ring as the other eye */
     if(e && vals.pre_iop_m===undefined) vals.pre_iop_m = vals.pre_iop ? IOP_DEFAULT : '';     /* saved without a method = not measured */
     vals.tx_target_S = targetSOf(vals);
     const der = eyeDerived(vals, p);
@@ -1894,7 +1907,7 @@ function viewEyeForm(pid, side){
       ${nomoPanel(V)}
       <h3 class="sub">Treatment parameters</h3>
       <div class="cols3">
-        <div><h3>Laser</h3>${['tx_optical_zone','tx_suction_ring','tx_suction_time','tx_treatment_time'].map(k=>rowFieldHtml(fld(k), V[k], E[k])).join('')}
+        <div><h3>Laser</h3>${['tx_optical_zone','tx_suction_ring','tx_suction_time','tx_treatment_time'].map(k=>rowFieldHtml(fld(k), V[k], E[k], k==='tx_suction_ring' ? 'Same for both eyes: the other eye gets it when it has none' : '')).join('')}
           ${proc==='CLEAR'?`<h3 class="h3b">Power settings · laser power</h3>${['tx_power_ant','tx_power_post_c','tx_power_post_p'].map(k=>rowFieldHtml(fld(k), V[k], E[k])).join('')}`:''}</div>
         <div><h3>${proc==='CLEAR'?'Cap & lenticule':proc==='Z-LASIK'?'Flap':'Stroma'}</h3>${geometry.map(k=>rowFieldHtml(fld(k), V[k], E[k], noteFor(k))).join('')}</div>
         <div><h3>Events</h3>${rowFieldHtml(fld('tx_intraop_cx'), V.tx_intraop_cx, E.tx_intraop_cx)}
@@ -2063,6 +2076,7 @@ async function saveEye(pid, side){
               : S.sb.from('eyes').insert({site_id:p.site_id, patient_id:pid, side, data:payload});
   const r = await q;
   if(r.error) return toast(errText(r.error), true);
+  if(data.tx_suction_ring) await ringToOther(pid, e ? e.id : null, data.tx_suction_ring);
   await reloadPatient(pid); formState.key='';
   toast(`${recId} saved`); location.hash = '#/patient/'+pid;
 }
