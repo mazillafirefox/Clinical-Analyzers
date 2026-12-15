@@ -115,6 +115,14 @@ td.num{font-family:var(--mono);text-align:right;white-space:nowrap}
 .sewarn{color:var(--warn);font-weight:600}
 td.appt{white-space:nowrap} td.appt .ad{font-weight:600} td.appt .dchip{margin-left:4px} td.appt .win{font-size:11px;color:#9A9DA2;margin-top:2px}
 .banner{border-radius:9px;padding:10px 14px;margin:0 0 14px;font-size:13.5px;border:1px solid}
+.afm{display:inline-flex;border:1px solid var(--rule);border-radius:6px;overflow:hidden;vertical-align:middle}
+.afm button{border:0;background:#fff;padding:3px 9px;font-size:12px;cursor:pointer;color:var(--muted);font-family:inherit}
+.afm button+button{border-left:1px solid var(--rule)}
+.afm button.on{background:#E7EEF8;color:var(--ink);font-weight:600}
+.afn{display:block;margin-top:3px} td.afc{white-space:nowrap;vertical-align:middle}
+.cb input.rxc{flex:1;min-width:0;padding-right:26px;text-align:right;font-variant-numeric:tabular-nums}
+.cbpop [data-v].zero{border-top:1px dashed var(--rule);border-bottom:1px dashed var(--rule)}
+table.rx td .cb{min-width:84px}
 .zsend{margin-top:14px;padding:12px 14px;border:1px solid var(--rule);border-radius:10px;background:var(--paper)}
 .banner.info{background:#F1F5FB;border-color:#D5E1F2}
 .banner.ok{background:var(--ok-lt);border-color:#C5E3CF}
@@ -541,7 +549,7 @@ function toMinusCyl(S,C,A){
   return {S,C,A};
 }
 const refrText = (S,C,A) => (S===null||S===undefined) ? '–' :
-  `${f2(S)} ${C===null||C===undefined?'':f2(C)}${(C && A!==null && A!==undefined) ? ' × '+A+'°' : ''}`;
+  `${f2(S)} ${C===null||C===undefined?'':f2(C)}${(C!==null && C!==undefined && A!==null && A!==undefined) ? ' × '+A+'°' : ''}`;
 
 /* ---------- dates: ISO strings only, never local-time arithmetic ---------- */
 /* dd/mm/yyyy hh:mm — the same date style as the rest of the Registry */
@@ -1325,6 +1333,85 @@ function inputHtml(f, val, extra=''){
   const num = f.t==='num'||f.t==='int';
   return `<input type="text" ${num?`inputmode="decimal" class="numin" data-num="${f.t}"`:''} id="${id}" data-f="${f.k}" value="${esc(v)}" ${extra}>`;
 }
+/* ---------- refraction comboboxes (eye form + case board) ---------- */
+/* refraction as a combobox: pick from a list in a sensible range, or type any value the registry accepts.
+   [from, to, step, value the list opens at] */
+const CB_RX = {};
+(()=>{ const set = (keys, r) => keys.split(' ').forEach(k=>{ CB_RX[k] = r; });
+  set('pre_S pre_cyc_S pre_ar_S', [-12, 6, 0.25, -3]);        /* pre-op sphere */
+  set('pre_C pre_cyc_C pre_ar_C', [-6, 0, 0.25, -0.75]);       /* pre-op cylinder (minus) */
+  set('S ar_S', [-3, 3, 0.25, 0]);                             /* follow-up sphere */
+  set('C ar_C', [-3, 0, 0.25, 0]);                             /* follow-up cylinder */
+  set('tx_S', [-12, 6, 0.25, -3]); set('tx_C', [-6, 0, 0.25, -0.75]);
+  set('tx_target_se', [-2, 2, 0.25, 0]); set('tx_target_C', [-2, 0, 0.25, 0]);
+  set('tx_adjustment', [-1, 1, 0.1, 0]); set('tx_adjustment_C', [-1, 1, 0.25, 0]);
+  set('pre_A pre_cyc_A pre_ar_A A ar_A tx_A tx_target_A pre_k1_axis pre_k2_axis', [0, 180, 5, 90]);   /* axis: 0 and every 5°, any whole degree can be typed */
+})();
+function cbRxList(k){ const r = CB_RX[k]; if(!r) return null; const [a, b, st] = r, out = [];
+  for(let i = 0, v = a; v <= b + 1e-9; i++, v = Math.round((a + i*st)*100)/100) out.push(v);
+  return out; }
+function cbRxText(f, v){ return f.t==='int' ? String(v) : fmtNum(f, v); }
+function cbCtl(f, val, extra=''){
+  return CB_RX[f.k] && !f.k.includes('__')
+    ? `<span class="cb"><input type="text" class="numin rxc" id="f_${f.k}" data-f="${f.k}" value="${esc(val===undefined||val===null?'':((f.t==='num'||f.t==='int') && String(val).trim()!=='' ? fmtNum(f, val) : val))}" inputmode="decimal" autocomplete="off" role="combobox" aria-expanded="false" ${extra}><button type="button" class="cbb rxb" tabindex="-1" aria-label="Choose a value">▾</button></span>`
+    : inputHtml(f, val, extra);
+}
+function cbFieldHtml(f, val, err, hint){
+  const m = f.l.match(UNIT_RE), name = m ? f.l.replace(UNIT_RE,'') : f.l;
+  const ctl = cbCtl(f, val);
+  return `<div class="f${f.wide?' wide':''}${err?' bad':''}" data-ff="${f.k}"><label for="f_${f.k}">${esc(name)}${f.req?' <b>*</b>':''}</label>
+    <div class="ri">${ctl}${m?`<span class="u">${esc(m[1])}</span>`:''}</div>${hint?`<span class="hint" data-hint="${f.k}">${hint}</span>`:''}<span class="err">${err?esc(err):''}</span></div>`;
+}
+/* the list: ▾ or Alt+↓ opens it at the current value; typing narrows it; ↑/↓ + Enter picks.
+   Closed, ↑/↓ still step ±0.25 as in the registry. */
+(function cbRxCombo(){
+  let pop = null, inp = null, hi = -1, items = [], moved = false;
+  const fieldOf = i => { const k = i.dataset.f; return (typeof EF!=='undefined' && EF[k]) || (typeof VF!=='undefined' && VF[k]) || null; };
+  const close = () => { if(pop){ pop.remove(); pop = null; } if(inp) inp.setAttribute('aria-expanded','false'); inp = null; hi = -1; };
+  const norm = s => String(s||'').trim().replace(/[−–]/g,'-').replace(',', '.');
+  function open(i, filter){
+    if(inp!==i) close(); inp = i; i.setAttribute('aria-expanded','true');
+    const f = fieldOf(i), all = cbRxList(i.dataset.f) || [], r = CB_RX[i.dataset.f];
+    let list = all;
+    const t = filter ? norm(i.value) : '';
+    if(t && t!=='-' && t!=='+'){ const bare = t.replace(/^[+-]/,''), signed = /^[+-]/.test(t);
+      list = all.filter(v=>{ const s = cbRxText(f, v).replace(/^[+]/,''); return signed ? cbRxText(f, v).startsWith(t) || s.startsWith(t) : s.replace(/^-/,'').startsWith(bare); }); }
+    if(filter && t && !list.length){ close(); return; }            /* e.g. 141: not in the list, kept as typed */
+    items = list.length ? list : all; moved = false;
+    if(!pop){ pop = document.createElement('div'); pop.className = 'cbpop'; pop.setAttribute('role','listbox'); document.body.appendChild(pop);
+      pop.addEventListener('mousedown', ev => { ev.preventDefault(); const o = ev.target.closest('[data-v]'); if(o) pick(o.dataset.v); }); }
+    const cur = numVal(i.value), at = cur!==null ? cur : r[3];
+    hi = items.reduce((b, v, k) => Math.abs(v-at) < Math.abs(items[b]-at) ? k : b, 0);
+    pop.innerHTML = items.map((v,k)=>`<div role="option" data-v="${esc(cbRxText(f, v))}" class="${k===hi?'on':''}${v===0 && f.t!=='int'?' zero':''}">${esc(cbRxText(f, v))}</div>`).join('');
+    place(); const on = pop.querySelector('.on'); if(on) on.scrollIntoView({block:'center'});
+  }
+  function place(){ const r = inp.getBoundingClientRect(), below = innerHeight - r.bottom > 270;
+    Object.assign(pop.style, {left:r.left+'px', top: below ? (r.bottom+2)+'px' : 'auto', bottom: below ? 'auto' : (innerHeight - r.top + 2)+'px', minWidth:r.width+'px'}); }
+  function move(d){ if(!pop) return; moved = true; hi = Math.max(0, Math.min(items.length-1, hi + d)); pop.querySelectorAll('[data-v]').forEach((o,k)=>o.classList.toggle('on', k===hi)); const on = pop.querySelector('.on'); on && on.scrollIntoView({block:'nearest'}); }
+  function pick(v){ const i = inp; if(!i) return; i.value = v; close(); i.focus();
+    i.dispatchEvent(new Event('input', {bubbles:true})); i.dispatchEvent(new Event('change', {bubbles:true})); }
+  document.addEventListener('mousedown', ev => {
+    const b = ev.target.closest && ev.target.closest('.rxb');
+    if(b){ ev.preventDefault(); const i = b.parentNode.querySelector('input.rxc'); if(!i) return; if(pop && inp===i) close(); else { i.focus({preventScroll:true}); open(i, false); } return; }
+    if(pop && !ev.target.closest('.cbpop') && ev.target!==inp) close(); });
+  document.addEventListener('input', ev => { const i = ev.target; if(i.classList && i.classList.contains('rxc') && document.activeElement===i && ev.isTrusted) open(i, true); });
+  document.addEventListener('keydown', ev => {
+    const i = ev.target; if(!(i.classList && i.classList.contains('rxc'))) return;
+    if(!pop || inp!==i){ if((ev.key==='ArrowDown' && ev.altKey) || ev.key==='F4'){ ev.preventDefault(); ev.stopPropagation(); open(i, false); } return; }
+    if(ev.key==='ArrowDown'){ ev.preventDefault(); ev.stopPropagation(); move(1); }
+    else if(ev.key==='ArrowUp'){ ev.preventDefault(); ev.stopPropagation(); move(-1); }
+    else if(ev.key==='PageDown'){ ev.preventDefault(); ev.stopPropagation(); move(8); }
+    else if(ev.key==='PageUp'){ ev.preventDefault(); ev.stopPropagation(); move(-8); }
+    else if(ev.key==='Enter'){ ev.preventDefault(); ev.stopPropagation();       /* Enter takes a value only after ↑/↓; otherwise what was typed stays */
+      if(moved && hi>=0) pick(pop.querySelectorAll('[data-v]')[hi].dataset.v); else close(); }
+    else if(ev.key==='Escape'){ ev.stopPropagation(); close(); }
+    else if(ev.key==='Tab') close();
+  }, true);
+  document.addEventListener('focusout', ev => { if(ev.target===inp) setTimeout(()=>{ if(inp && document.activeElement!==inp) close(); }, 0); });
+  window.addEventListener('scroll', ev => { if(pop && inp && ev.target!==pop) place(); }, true);
+  window.cbRxClose = close;
+})();
+
 /* label above the input (Surgery, Record status) */
 function fieldHtml(f, val, err, note){
   const req = f.req?' <b>*</b>':'';
@@ -1418,7 +1505,8 @@ const EYE_SECTIONS = [
     {k:'pre_k2', l:'K2 (D)', t:'num', dp:2, min:30, max:60},
     {k:'pre_k2_axis', l:'K2 axis (°)', t:'int', min:0, max:180},
     {k:'pre_km', l:'Km (D)', t:'num', dp:2, min:30, max:60},
-    {k:'pre_pachy_thin', l:'Pachymetry (µm)', t:'int', min:300, max:800},
+    {k:'pre_pachy_thin', l:'Thinnest pachymetry (µm)', t:'int', min:300, max:800},
+    {k:'pre_cct', l:'CCT (µm)', t:'int', min:300, max:800},
     {k:'pre_q8', l:'Q-value (8 mm)', t:'num', dp:2, min:-3, max:3},
     {k:'pre_hoa_rms', l:'Total HOA RMS (µm)', t:'num', dp:3, min:0, max:5},
     {k:'pre_wtw', l:'WTW (mm)', t:'num', dp:2, min:9, max:15},
@@ -1442,6 +1530,7 @@ const EYE_SECTIONS = [
     {k:'tx_power_ant', l:'Anterior (%)', t:'int', min:1, max:200, only:'CLEAR'},
     {k:'tx_power_post_c', l:'Posterior center (%)', t:'int', min:1, max:200, only:'CLEAR'},
     {k:'tx_power_post_p', l:'Posterior periphery (%)', t:'int', min:1, max:200, only:'CLEAR'},
+    {k:'tx_pachy_src', l:'Pachymetry for RST', t:'sel', opts:['Thinnest','CCT'], def:'Thinnest', only:'CLEAR'},
     {k:'clear_cap_thickness', l:'Cap thickness (µm)', t:'int', min:60, max:250, only:'CLEAR'},
     {k:'clear_lent_thickness', l:'Lenticule thickness (µm)', t:'int', min:5, max:250, only:'CLEAR'},
     {k:'lasik_flap_type', l:'Flap type', t:'sel', opts:['','2D','3D'], only:'Z-LASIK'},
@@ -1490,6 +1579,13 @@ function numCheck(f, raw, E){
   return f.t==='num' && f.dp!==undefined ? Math.round(v*10**f.dp)/10**f.dp : v;
 }
 /* returns {E, data}; data uses the Analyzer's keys and conventions */
+/* treatment entered: target and adjustment not set are 0 (and saved as 0) */
+function txZeroDefaults(out){
+  if(out.tx_S===undefined && out.tx_C===undefined) return out;
+  for(const k of ['tx_target_se','tx_target_C','tx_adjustment','tx_adjustment_C']) if(out[k]===undefined) out[k] = 0;
+  if(out.tx_target_C===0 && out.tx_target_A===undefined) out.tx_target_A = 0;
+  return out;
+}
 function validateEye(vals, patient, side){
   const E = {}, out = {};
   for(const f of EYE_FIELDS){
@@ -1500,6 +1596,7 @@ function validateEye(vals, patient, side){
     const er = fieldErr(f, raw); if(er){ E[f.k]=er; continue; }
     out[f.k] = f.t==='va' ? raw.toUpperCase().replace(/[−–]/g,'-') : raw;
   }
+  txZeroDefaults(out);
   if(out.surgery_date && out.surgery_date > todayISO()) E.surgery_date='Surgery date is in the future';
   if(out.pre_date && out.surgery_date && out.pre_date > out.surgery_date) E.pre_date='After the surgery date';
   if(out.enh_date && out.surgery_date && out.enh_date < out.surgery_date) E.enh_date='Before the surgery date';
@@ -1519,10 +1616,10 @@ function validateEye(vals, patient, side){
     if(out[p+'_S']===undefined && out[p+'_C']===undefined) continue;
     const t = toMinusCyl(out[p+'_S'], out[p+'_C'], out[p+'_A']??null);
     out[p+'_S']=t.S; out[p+'_C']=t.C; if(t.A===null) delete out[p+'_A']; else out[p+'_A']=t.A;
-    if(out[p+'_C']===0) delete out[p+'_A'];
+    if(out[p+'_C']===0) out[p+'_A'] = 0;                     /* no cylinder: axis 0 */
   }
   if(out.tx_target_C>0){ out.tx_target_C=-out.tx_target_C; out.tx_target_A=(out.tx_target_A+90)%180; }
-  if(!out.tx_target_C) delete out.tx_target_A;
+  if(out.tx_target_C===0) out.tx_target_A = 0; else if(out.tx_target_C===undefined) delete out.tx_target_A;
   if(out.pre_km===undefined && out.pre_k1!==undefined && out.pre_k2!==undefined) out.pre_km = Math.round((out.pre_k1+out.pre_k2)/2*100)/100;
   if(out.include_flag==='Include') delete out.exclude_reason;
   if(out.enh_flag!=='Yes') ['enh_date','enh_procedure','enh_reason'].forEach(k=>delete out[k]);
@@ -1530,6 +1627,9 @@ function validateEye(vals, patient, side){
 }
 
 /* ----- derived values, recomputed live while typing ----- */
+/* pachymetry used for the residual stromal thickness: thinnest (default) or CCT */
+const pachySrc = V => (V && V.tx_pachy_src)==='CCT' ? 'CCT' : 'Thinnest';
+const pachyFor = V => numVal(pachySrc(V)==='CCT' ? V.pre_cct : V.pre_pachy_thin);
 function eyeDerived(V, patient){
   const n = k => numVal(V[k]);
   const sd = V.surgery_date, by = patient && patient.birth_year;
@@ -1537,7 +1637,7 @@ function eyeDerived(V, patient){
   const k1=n('pre_k1'), k2=n('pre_k2');
   const km = k1!==null && k2!==null ? Math.round((k1+k2)/2*100)/100 : null;
   let rsb = null;
-  if(V.procedure==='CLEAR'){ const p=n('pre_pachy_thin'), c=n('clear_cap_thickness'), l=n('clear_lent_thickness');
+  if(V.procedure==='CLEAR'){ const p=pachyFor(V), c=n('clear_cap_thickness'), l=n('clear_lent_thickness');
     if(p!==null && c!==null && l!==null) rsb = p - c - l; }
   else if(V.procedure==='Z-LASIK'){ /* ablation depth is not recorded: RSB stays manual */ }
   const preSE = seqOf(n('pre_S'), n('pre_C')), txSE = seqOf(n('tx_S'), n('tx_C'));
@@ -1556,7 +1656,7 @@ function fromPV(v){
   const C = -2*Math.hypot(v.J0, v.J45);
   let A = Math.atan2(v.J45, v.J0)*90/Math.PI; A = ((A%180)+180)%180;   // minus-cylinder axis
   const r = x => Math.round(x*100)/100;
-  return {S:r(v.M - C/2), C:r(C), A: Math.abs(C)<0.005 ? null : (Math.round(A)%180)||180, SE:r(v.M)};
+  return {S:r(v.M - C/2), C:r(C), A: Math.abs(C)<0.005 ? 0 : (Math.round(A)%180)||180, SE:r(v.M)};
 }
 const adjSE = V => { const a = numVal(V.tx_adjustment), c = numVal(V.tx_adjustment_C); return a===null && c===null ? null : (a ?? 0) + (c ?? 0)/2; };
 function laserCorrection(V){
@@ -1569,16 +1669,42 @@ function laserCorrection(V){
   const pm = toPV(m.S, m.C, m.A), pt = toPV(t.S, t.C, t.A), pa = toPV(adj, aC, m.A ?? 0);
   return fromPV({M: pm.M - pt.M + pa.M, J0: pm.J0 - pt.J0 + pa.J0, J45: pm.J45 - pt.J45 + pa.J45});
 }
-/* fill laser entry from pre-op according to the chosen mode */
-function applyTxFill(V){
-  const mode = formState.txfill;
-  if(mode==='manual') return;
-  const S0=numVal(V.pre_S), C0=numVal(V.pre_C);
-  if(S0===null && C0===null && !V.pre_A) return;
-  V.tx_S = S0===null ? '' : fmtNum(EF.tx_S, S0);
-  V.tx_C = C0===null ? '' : fmtNum(EF.tx_C, C0);
-  V.tx_A = V.pre_A ?? '';
+/* treatment rows filled automatically until you change them (Auto filled ⇄ Manual):
+   laser entry = pre-op manifest · target = CLEAR nomogram by age (nomogram on “Auto-fill”), otherwise 0 ·
+   adjustment = CLEAR nomogram table (same), otherwise 0 · cylinders 0, axis 0 */
+const TX_ROWS = {tx:['tx_S','tx_C','tx_A'], tgt:['tx_target_se','tx_target_C','tx_target_A'], adj:['tx_adjustment','tx_adjustment_C']};
+const TX_ROW_OF = Object.fromEntries(Object.entries(TX_ROWS).flatMap(([r,ks])=>ks.map(k=>[k,r])));
+function txAutoRow(row, V, age, nomoOn){
+  const clear = V.procedure==='CLEAR' && nomoOn;
+  if(row==='tx'){ const S0=numVal(V.pre_S), C0=numVal(V.pre_C), A0=numVal(V.pre_A);
+    if(S0===null && C0===null) return {};
+    return {tx_S: S0===null ? '' : fmtNum(EF.tx_S, S0), tx_C: C0===null ? '' : fmtNum(EF.tx_C, C0), tx_A: A0!==null ? String(A0) : C0===0 ? '0' : ''}; }
+  if(row==='tgt'){ let t = 0; if(clear){ const a = nomoAgeTarget(age); if(a.t!==null) t = a.t; }
+    return {tx_target_se: fmtNum(EF.tx_target_se, t), tx_target_C: fmtNum(EF.tx_target_C, 0), tx_target_A: '0'}; }
+  if(row==='adj'){ let a = 0; if(clear){ const n = nomoAdjust(V); if(n.adj!==null) a = n.adj; }
+    return {tx_adjustment: fmtNum(EF.tx_adjustment, a), tx_adjustment_C: fmtNum(EF.tx_adjustment_C, 0)}; }
+  return {};
 }
+/* is the row what auto would put there? (blank target / adjustment = 0; no cylinder = axis 0) */
+function txRowIsAuto(row, V, age, nomoOn){
+  const a = txAutoRow(row, V, age, nomoOn); if(!Object.keys(a).length) return row!=='tx';
+  const nz = (k, x) => { const n = numVal(x); if(n!==null) return n; if(row!=='tx') return 0;
+    return k==='tx_A' && numVal(V.tx_C)===0 ? 0 : null; };
+  return Object.entries(a).every(([k, v]) => { const x = nz(k, V[k]), y = nz(k, v); return x===y || (x!==null && y!==null && Math.abs(x-y)<1e-9); });
+}
+function fillTxRows(V, auto, age, nomoOn){
+  for(const r of ['tx','tgt','adj']) if(auto[r]) Object.assign(V, txAutoRow(r, V, age, nomoOn));
+  if(auto.adj && V.procedure==='CLEAR' && nomoOn && !V.nomogram_version && nomoAdjust(V).adj!==null) V.nomogram_version = NOMO.label;
+}
+function txAutoNote(row, V, nomoOn){
+  const clear = V.procedure==='CLEAR' && nomoOn;
+  return row==='tx' ? '= pre-op manifest' : row==='tgt' ? (clear ? 'CLEAR nomogram · by age' : 'plano (0)') : (clear ? 'CLEAR nomogram table · cyl 0' : '0');
+}
+const afmHtml = (row, on, note) => `<span class="afm" data-row="${row}"><button type="button" data-am="auto" class="${on?'on':''}" title="${esc(note||'')}">Auto filled</button><button type="button" data-am="manual" class="${on?'':'on'}">Manual</button></span>${note?`<span class="afn small muted" data-afn="${row}"${on?'':' hidden'}>${esc(note)}</span>`:''}`;
+function setAfm(scope, row, on){ const a = scope.querySelector(`.afm[data-row="${row}"]`); if(!a) return;
+  a.querySelectorAll('[data-am]').forEach(b=>b.classList.toggle('on', (b.dataset.am==='auto')===on));
+  const n = scope.querySelector(`[data-afn="${row}"]`); if(n) n.hidden = !on;
+  const tr = a.closest('tr'); if(tr) tr.classList.toggle('auto', on); }
 /* ---------- CLEAR initial nomogram: Ziemer Clinical Update CU 2023-02, v1.0 (Oct 2023, SW X.5835+) ----------
    1. target sphere by age (18–25 +0.50, 26–30 +0.25, 31–40 0.00, >40 surgeon practice)
    2. X = pre-op MRSE − target sphere; sphere adjustment from |X| band            */
@@ -1612,15 +1738,7 @@ function nomoAdjust(V){
   const b = NOMO.bands.find(([lo,hi])=>-X>=lo && -X<hi);
   return {adj:b[2], mrse, tS, X, band:b, src: useTx ? 'laser entry' : 'pre-op'};
 }
-function applyNomo(V){
-  const A = formState.auto, mode = formState.nomo;
-  if(V.procedure!=='CLEAR' || mode!=='auto') return;
-  if(A.tgt){ const age = numVal(V.age_years), a = nomoAgeTarget(age);
-    const t = a.t!==null ? a.t : (age>40 ? 0 : null);           /* > 40: plano until the surgeon chooses */
-    if(t!==null){ const tC = numVal(V.tx_target_C) ?? 0; V.tx_target_se = fmtNum(EF.tx_target_se, t + tC/2); } }
-  if(A.adj){ const n = nomoAdjust(V);
-    if(n.adj!==null){ V.tx_adjustment = fmtNum(EF.tx_adjustment, n.adj); if(!V.nomogram_version) V.nomogram_version = NOMO.label; } }
-}
+function applyNomo(V){ fillTxRows(V, formState.auto, numVal(V.age_years), formState.nomo==='auto'); }
 function nomoPanel(V){
   if(V.procedure!=='CLEAR') return '';
   const mode = formState.nomo, A = formState.auto;
@@ -1651,7 +1769,6 @@ function applyAutos(V, patient){
   if(A.k2ax){ const a1 = numVal(V.pre_k1_axis); V.pre_k2_axis = a1===null ? '' : String((a1+90)%180 || 180); }
   if(patient){ const L = siteLists(patient.site_id), sg = L.surgeons.find(x=>x.name===V.surgeon_id);
     if(sg && !V.device_serial){ const ds = devicesFor(L, sg); if(ds.length===1) V.device_serial = deviceValue(ds[0]); } }
-  applyTxFill(V);
   applyNomo(V);
   return eyeDerived(V, patient);
 }
@@ -1676,11 +1793,12 @@ function viewEyeForm(pid, side){
     const der = eyeDerived(vals, p);
     formState = {vals, errs:{}, key,
       auto:{ age: !e || vals.age_years==='' || (der.age!==null && String(der.age)===vals.age_years),
-             rsb: !e || vals.tx_rsb==='' || (der.rsb!==null && String(der.rsb)===vals.tx_rsb),
-             tgt: !e, adj: !e || vals.tx_adjustment==='',
+             rsb: !e || (vals.tx_rsb??'')==='' || (der.rsb!==null && String(der.rsb)===vals.tx_rsb),
+             tx: !e || txRowIsAuto('tx', vals, numVal(vals.age_years), nomoMode()==='auto'),
+             tgt: !e || txRowIsAuto('tgt', vals, numVal(vals.age_years), nomoMode()==='auto'),
+             adj: !e || txRowIsAuto('adj', vals, numVal(vals.age_years), nomoMode()==='auto'),
              k2ax: (vals.pre_k2_axis??'')==='' || (vals.pre_k1_axis!=='' && Number(vals.pre_k2_axis)===((Number(vals.pre_k1_axis)+90)%180||180)) },
       nomo: nomoMode(),
-      txfill: e ? 'manual' : txFillDefault(),
       fromOther: !e && !!other, meds, medErr:{} };
     vaSeed(Object.entries(vals).filter(([k])=>/(udva|cdva)$/.test(k)));
   }
@@ -1705,10 +1823,10 @@ function viewEyeForm(pid, side){
     return '';
   }
   /* refraction table cell */
-  const cell = (k, extra='') => { const f=fld(k); return `<td class="${E[k]?'bad':''}">${inputHtml(f, V[k], extra)}${E[k]?`<span class="err">${esc(E[k])}</span>`:''}</td>`; };
-  const auto = formState.txfill!=='manual';
+  const cell = (k, extra='') => { const f=fld(k); return `<td class="${E[k]?'bad':''}">${cbCtl(f, V[k] ?? f.def ?? '', extra)}${E[k]?`<span class="err">${esc(E[k])}</span>`:''}</td>`; };
+  const auto = formState.auto.tx, nOn = formState.nomo==='auto';
   const out = (id, v) => `<td class="calc" id="${id}">${v===null||v===undefined?'–':f2(v)}</td>`;
-  const geometry = proc==='CLEAR' ? ['clear_cap_thickness','clear_lent_thickness','tx_rsb']
+  const geometry = proc==='CLEAR' ? ['tx_pachy_src','clear_cap_thickness','clear_lent_thickness','tx_rsb']
                  : proc==='Z-LASIK' ? ['lasik_flap_type','lasik_flap_thickness','lasik_flap_diameter','lasik_hinge_width','lasik_hinge_position','tx_rsb']
                  : ['tx_rsb'];
   const nErr = Object.keys(E).length;
@@ -1735,7 +1853,7 @@ function viewEyeForm(pid, side){
           <tr><th scope="row">Km</th>${cell('pre_km', `placeholder="${d.km!==null?d.km.toFixed(2):''}"`)}<td class="calc small" id="n_km">${d.km!==null&&!V.pre_km?'auto':'blank = (K1+K2)/2'}</td></tr>
           <tr class="ref"><th scope="row">Corneal astig.</th><td class="calc" id="c_kcyl">${d.kcyl===null?'–':f2(d.kcyl)}</td><td class="calc" id="c_kax">${d.kax===null?'–':'× '+d.kax}</td></tr></tbody></table>
         <div class="hint small" id="n_k2ax">${noteK2(V)}</div></div>
-      <div class="form">${['pre_pachy_thin','pre_q8','pre_hoa_rms','pre_wtw','pre_iop','pre_iop_m'].map(k=>fieldHtml(fld(k), V[k], E[k])).join('')}
+      <div class="form">${['pre_pachy_thin','pre_cct','pre_q8','pre_hoa_rms','pre_wtw','pre_iop','pre_iop_m'].map(k=>fieldHtml(fld(k), V[k], E[k])).join('')}
       ${fieldHtml(fld('pre_comments'), V.pre_comments, E.pre_comments)}</div></div>
       <p class="hint small">Plus cylinder is changed to minus form when you save. ↑/↓ change refraction by 0.25 D.</p>
     </div>
@@ -1746,16 +1864,15 @@ function viewEyeForm(pid, side){
       <div class="tw"><table class="rx">
         <thead><tr><th></th><th>Sphere <span class="u">D</span></th><th>Cylinder <span class="u">D</span></th><th>Axis <span class="u">°</span></th><th>SEQ <span class="u">D</span></th><th class="gap"></th><th colspan="2"></th></tr></thead>
         <tbody>
-          <tr class="ref"><th scope="row">Pre-op manifest</th><td class="calc" id="r_S">${numVal(V.pre_S)===null?'–':f2(numVal(V.pre_S))}</td><td class="calc" id="r_C">${numVal(V.pre_C)===null?'–':f2(numVal(V.pre_C))}</td><td class="calc" id="r_A">${esc(V.pre_A||'–')}</td>${out('r_SE', d.preSE)}<td class="gap"></td>
-            <td colspan="2"><label class="small muted" for="txfill">Fill laser entry</label>
-              <select id="txfill">${Object.entries(TXFILL).map(([k,l])=>`<option value="${k}" ${formState.txfill===k?'selected':''}>${l}</option>`).join('')}</select></td></tr>
-          <tr class="${auto?'auto':''}"><th scope="row">Entered in laser <b>*</b></th>${cell('tx_S')}${cell('tx_C')}${cell('tx_A')}${out('c_txSE', d.txSE)}<td class="gap"></td><td colspan="2"></td></tr>
-          <tr><th scope="row">Target</th><td class="calc" id="c_tS" title="Target sphere = target SEQ − cylinder ÷ 2">${d.tS===null?'–':f2(d.tS)}</td>${cell('tx_target_C')}${cell('tx_target_A')}${cell('tx_target_se')}<td class="gap"></td><td colspan="2"></td></tr>
-          <tr class="adj"><th scope="row">Adjustment</th>${cell('tx_adjustment')}${cell('tx_adjustment_C', 'placeholder="0.00"')}<td class="calc">–</td>${out('c_adjSE', adjSE(V))}<td class="gap"></td>
-            <td colspan="2" class="small muted">${proc==='CLEAR'?'nomogram sphere adjustment · cylinder (blank = 0.0) at the manifest axis':'sphere · cylinder at the manifest axis'}</td></tr>
+          <tr class="ref"><th scope="row">Pre-op manifest</th><td class="calc" id="r_S">${numVal(V.pre_S)===null?'–':f2(numVal(V.pre_S))}</td><td class="calc" id="r_C">${numVal(V.pre_C)===null?'–':f2(numVal(V.pre_C))}</td><td class="calc" id="r_A">${esc(V.pre_A!==undefined && V.pre_A!=='' ? V.pre_A : numVal(V.pre_C)===0 ? '0' : '–')}</td>${out('r_SE', d.preSE)}<td class="gap"></td>
+            <td colspan="2"></td></tr>
+          <tr class="${auto?'auto':''}"><th scope="row">Entered in laser <b>*</b></th>${cell('tx_S')}${cell('tx_C')}${cell('tx_A')}${out('c_txSE', d.txSE)}<td class="gap"></td><td colspan="2" class="afc">${afmHtml('tx', A.tx, txAutoNote('tx', V, nOn))}</td></tr>
+          <tr class="${A.tgt?'auto':''}"><th scope="row">Target</th><td class="calc" id="c_tS" title="Target sphere = target SEQ − cylinder ÷ 2">${d.tS===null?'–':f2(d.tS)}</td>${cell('tx_target_C')}${cell('tx_target_A')}${cell('tx_target_se')}<td class="gap"></td><td colspan="2" class="afc">${afmHtml('tgt', A.tgt, txAutoNote('tgt', V, nOn))}</td></tr>
+          <tr class="adj${A.adj?' auto':''}"><th scope="row">Adjustment</th>${cell('tx_adjustment')}${cell('tx_adjustment_C')}<td class="calc">–</td>${out('c_adjSE', adjSE(V))}<td class="gap"></td>
+            <td colspan="2" class="afc">${afmHtml('adj', A.adj, txAutoNote('adj', V, nOn))}</td></tr>
           <tr class="lc"><th scope="row">Laser correction</th>${lcCells(d.lc)}<td class="gap"></td><td colspan="2" class="small muted">= entered − target + adjustment<br>compare with “Total Correction” on the laser</td></tr>
         </tbody></table></div>
-      <p class="hint small">${auto?'Laser entry follows the pre-op manifest; typing in it switches to “Type it in”.':'Choose “Copy pre-op manifest” to fill the laser entry automatically.'}</p>
+      <p class="hint small">Rows marked <b>Auto filled</b> follow the pre-op manifest / nomogram; changing a value makes the row <b>Manual</b>, and <b>Auto filled</b> puts the automatic values back. Target and adjustment left blank are saved as 0; the adjustment cylinder is at the manifest axis. Target SEQ is the column under SEQ.</p>
       ${nomoPanel(V)}
       <h3 class="sub">Treatment parameters</h3>
       <div class="cols3">
@@ -1790,9 +1907,10 @@ function studyEyeNote(p, side, cur){
 function rsbNote(V){
   if(V.procedure!=='CLEAR') return '';
   if(!formState.auto.rsb) return `Typed in · <button class="linkbtn" data-act="autoon" data-k="rsb">calculate automatically</button>`;
-  const miss = [['pre_pachy_thin','pachymetry'],['clear_cap_thickness','cap thickness'],['clear_lent_thickness','lenticule thickness']].filter(([k])=>numVal(V[k])===null).map(x=>x[1]);
+  const pk = pachySrc(V)==='CCT' ? 'pre_cct' : 'pre_pachy_thin', pl = pachySrc(V)==='CCT' ? 'CCT' : 'thinnest pachymetry';
+  const miss = [[pk, pl],['clear_cap_thickness','cap thickness'],['clear_lent_thickness','lenticule thickness']].filter(([k])=>numVal(V[k])===null).map(x=>x[1]);
   return miss.length ? `Auto needs ${miss.join(', ')} (lenticule thickness is on the Z8 treatment report) · or type the value`
-    : 'Auto: thinnest pachymetry − cap − lenticule · type to change';
+    : `Auto: ${pl} − cap − lenticule · type to change`;
 }
 function lcCells(lc){
   const c = (id, v, t) => `<td class="calc" id="${id}">${v===null||v===undefined?'–':t?esc(String(v)):f2(v)}</td>`;
@@ -1846,12 +1964,12 @@ function wireEyeForm(){
     if(formState.auto.age) setVal('age_years', V.age_years);
     if(formState.auto.rsb) setVal('tx_rsb', V.tx_rsb);
     { const rn = $('#n_tx_rsb'); if(rn) rn.innerHTML = rsbNote(V); }
-    if(formState.txfill!=='manual'){ setVal('tx_S', V.tx_S); setVal('tx_C', V.tx_C); setVal('tx_A', V.tx_A); }
-    if(V.procedure==='CLEAR' && formState.nomo==='auto'){ setVal('tx_target_se', V.tx_target_se); setVal('tx_adjustment', V.tx_adjustment); setVal('nomogram_version', V.nomogram_version); }
+    for(const [r, ks] of Object.entries(TX_ROWS)) if(formState.auto[r]) ks.forEach(k=>setVal(k, V[k] ?? ''));
+    if(V.procedure==='CLEAR' && formState.nomo==='auto' && formState.auto.adj) setVal('nomogram_version', V.nomogram_version);
     const np = $('#nomo'); if(np){ np.outerHTML = nomoPanel(V); const m=$('#nomomode'); if(m) m.onchange = nomoChange; }
     const put = (id, v) => { const c=$('#'+id); if(c) c.textContent = v===null||v===undefined ? '–' : f2(v); };
     put('c_preSE', d.preSE); put('r_S', numVal(V.pre_S)); put('r_C', numVal(V.pre_C)); put('r_SE', d.preSE);
-    const ra=$('#r_A'); if(ra) ra.textContent = V.pre_A || '–'; put('c_txSE', numVal(V.tx_S)!==null ? seqOf(numVal(V.tx_S), numVal(V.tx_C)) : null); put('c_tS', d.tS);
+    const ra=$('#r_A'); if(ra) ra.textContent = V.pre_A!==undefined && V.pre_A!=='' ? V.pre_A : numVal(V.pre_C)===0 ? '0' : '–'; put('c_txSE', numVal(V.tx_S)!==null ? seqOf(numVal(V.tx_S), numVal(V.tx_C)) : null); put('c_tS', d.tS);
     const lr = $('tr.lc', form); if(lr) lr.innerHTML = `<th scope="row">Laser correction</th>${lcCells(d.lc)}<td class="gap"></td><td colspan="2" class="small muted">= entered − target + adjustment<br>compare with “Total Correction” on the laser</td>`;
     const km = $('#n_km'); if(km) km.textContent = d.km!==null && !V.pre_km ? 'auto' : 'blank = (K1+K2)/2';
     const kmi = $('[data-f="pre_km"]', form); if(kmi) kmi.placeholder = d.km!==null ? d.km.toFixed(2) : '';
@@ -1868,9 +1986,7 @@ function wireEyeForm(){
     if(k==='age_years') formState.auto.age = false;
     if(k==='tx_rsb') formState.auto.rsb = false;
     if(k==='pre_k2_axis') formState.auto.k2ax = false;
-    if(k==='tx_target_se') formState.auto.tgt = false;
-    if(k==='tx_adjustment') formState.auto.adj = false;
-    if(['tx_S','tx_C','tx_A'].includes(k) && formState.txfill!=='manual'){ formState.txfill='manual'; const s=$('#txfill'); if(s) s.value='manual'; $$('tr.auto',form).forEach(r=>r.classList.remove('auto')); }
+    if(TX_ROW_OF[k] && formState.auto[TX_ROW_OF[k]]){ formState.auto[TX_ROW_OF[k]] = false; setAfm(form, TX_ROW_OF[k], false); }
     refresh();
   });
   form.addEventListener('focusout', ev => {
@@ -1889,8 +2005,12 @@ function wireEyeForm(){
     if(this.value==='auto'){ formState.auto.tgt = true; formState.auto.adj = true; }
     formState.vals = {...formState.vals, ...readForm(form)}; render(); }
   const nm = $('#nomomode'); if(nm) nm.onchange = nomoChange;
-  const tf = $('#txfill');
-  if(tf) tf.onchange = () => { formState.txfill = tf.value; setTxFillDefault(tf.value); formState.vals = {...formState.vals, ...readForm(form)}; render(); };
+  const afmGo = ev => { const b = ev.target.closest && ev.target.closest('.afm [data-am]'); if(!b) return; if(ev.type==='mousedown') ev.preventDefault();
+    const row = b.closest('.afm').dataset.row, on = b.dataset.am==='auto';
+    if(formState.auto[row]===on) return;
+    formState.vals = {...formState.vals, ...readForm(form)}; formState.auto[row] = on;
+    if(on){ const y = window.scrollY; render().then(()=>window.scrollTo(0, y)); } else setAfm(form, row, false); };
+  form.addEventListener('mousedown', afmGo); form.addEventListener('click', afmGo);
   const proc = $('[data-f="procedure"]', form);
   if(proc) proc.onchange = () => { formState.vals = {...formState.vals, ...readForm(form)}; render(); };
   for(const k of ['enh_flag','study_eye_flag']){ const el = $(`[data-f="${k}"]`, form);
@@ -1974,9 +2094,9 @@ function validateVisit(vals, eye){
   if(out.ar_C!==undefined && out.ar_C!==0 && out.ar_A===undefined) E.ar_A='Axis needed';
   if(Object.keys(E).length) return {E, data:null};
   if(mrHas){ const t = toMinusCyl(out.S, out.C, out.A??null); out.S=t.S; out.C=t.C;
-    if(t.A===null || out.C===0) delete out.A; else out.A=t.A; }
+    if(out.C===0) out.A = 0; else if(t.A===null) delete out.A; else out.A=t.A; }
   if(arHas){ const a = toMinusCyl(out.ar_S, out.ar_C, out.ar_A??null); out.ar_S=a.S; out.ar_C=a.C;
-    if(a.A===null || out.ar_C===0) delete out.ar_A; else out.ar_A=a.A; }
+    if(out.ar_C===0) out.ar_A = 0; else if(a.A===null) delete out.ar_A; else out.ar_A=a.A; }
   out.days = sd ? daysBetween(sd, out.date) : null; if(out.days===null) delete out.days;
   out.cx = out.cx || 'None';
   return {E, data:out};
@@ -2416,7 +2536,8 @@ function exportCount(){
   $('#xWarn').innerHTML = noRx.length ? `⚠ ${noRx.length} eye${noRx.length>1?'s have':' has'} no pre-op manifest sphere yet — the Analyzer will leave ${noRx.length>1?'them':'it'} out: ${noRx.slice(0,8).map(e=>esc(e.record_id)).join(', ')}${noRx.length>8?' …':''}` : '';
   $('#xGo').disabled = !eyes.length;
   const op = eyes.filter(e=>isoOk((e.data||{}).surgery_date)).length, zb = $('#xZie'), zn = $('#xZieN');
-  if(zb){ zb.disabled = !op; zn.textContent = op===eyes.length ? '' : `${op} operated · ${eyes.length-op} not operated yet (left out)`; }
+  if(zb){ zb.disabled = !op; const noHn = $('#xPid') && $('#xPid').value==='hn' ? new Set(eyes.filter(e=>isoOk((e.data||{}).surgery_date) && typeof S.hn.get(e.patient_id)!=='string').map(e=>e.patient_id)).size : 0;
+    zn.textContent = [op===eyes.length ? '' : `${op} operated · ${eyes.length-op} not operated yet (left out)`, noHn ? `${noHn} patient(s) without HN: Patient ID left empty` : ''].filter(Boolean).join(' · '); }
 }
 
 function openExport(){
@@ -2439,7 +2560,11 @@ function openExport(){
       <span><button class="btn" data-close>Cancel</button> <button class="btn pri" id="xGo">Download .xlsx</button></span>
     </div>
     <div class="zsend"><b>For Ziemer</b> · <span class="muted small">the same eyes in Ziemer's “CLEAR data collection” template — its columns, drop-down lists and SEQ formulas. Operated eyes only; the Patient Name column stays empty and Patient ID is the patient code.</span>
-      <div style="margin-top:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn pri" id="xZie">Download Ziemer template (.xlsx)</button><span class="small muted" id="xZieN"></span></div></div>`);
+      <div style="margin-top:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><label class="small" for="xPid">Patient ID</label>
+        <select id="xPid" style="width:auto"><option value="code">Case ID (patient code, e.g. LPH-01)</option><option value="hn" ${isHospitalAcct()?'':'disabled'}>HN${isHospitalAcct()?'':' (hospital accounts only)'}</option></select>
+        <button class="btn pri" id="xZie">Download Ziemer template (.xlsx)</button><span class="small muted" id="xZieN"></span></div>
+      <div class="small" id="xPidN" hidden style="margin-top:6px;color:var(--warn)">HN identifies the patient: send it only where your agreement with Ziemer allows it.</div></div>`);
+  { const ps = $('#xPid'); if(ps) ps.onchange = () => { $('#xPidN').hidden = ps.value!=='hn'; exportCount(); }; }
   ['#xSite','#xProc','#xFrom','#xTo','#xWd'].forEach(s=>{ const i=$(s); if(i){ i.addEventListener('change', exportCount); i.addEventListener('input', exportCount); } });
   $('#xGo').addEventListener('click', ()=>runExport().catch(e=>toast(errText(e), true)));
   $('#xZie').addEventListener('click', ()=>runZiemerExport().catch(e=>toast(errText(e), true)));
@@ -2523,25 +2648,33 @@ const ZTPL_SEQ = [['O','L','M'],['S','P','Q'],['W','T','U']].concat(
   ZTPL_BLOCKS.flatMap(([,c])=>[[zOff(c,4), zOff(c,1), zOff(c,2)], [zOff(c,8), zOff(c,5), zOff(c,6)]]));
 
 /* one eye -> {column: value}; numbers stay numbers, dates become Excel dates */
-function ziemerRow(e, p, site, num){
+/* axis of a refraction: 0 when there is no cylinder (also for older records saved without it) */
+const zAx = (c, a) => a!==null && a!==undefined ? a : c===0 ? 0 : null;
+/* Patient ID: the case ID (patient code) or the HN (hospital accounts; whole numbers stay numbers, as in the template) */
+function zPid(p, mode){
+  if(mode!=='hn') return p.patient_code || '';
+  const h = S.hn && S.hn.get(p.id); if(typeof h!=='string' || !h.trim()) return null;
+  return /^[1-9]\d{0,14}$/.test(h.trim()) ? Number(h.trim()) : h.trim();
+}
+function ziemerRow(e, p, site, num, pidMode){
   const d = e.data || {}, n = k => numVal(d[k]), o = {};
   const put = (c, v) => { if(v!==null && v!==undefined && v!=='') o[c] = v; };
-  put('A', num); put('B', p.patient_code || ''); /* C: patient name — never stored */
+  put('A', num); put('B', zPid(p, pidMode)); /* C: patient name — never stored */
   put('D', p.sex==='M' || p.sex==='F' ? p.sex : null);
   put('E', n('age_years') ?? (p.birth_year && isoOk(d.surgery_date) ? Number(d.surgery_date.slice(0,4)) - p.birth_year : null));
   put('F', e.side); put('G', d.surgeon_id); put('H', site ? site.name : ''); put('I', d.device_serial);
   put('J', {date:d.surgery_date}); put('K', {date:d.pre_date});
-  put('L', n('pre_ar_S')); put('M', n('pre_ar_C')); put('N', n('pre_ar_A'));
-  put('P', n('pre_cyc_S')); put('Q', n('pre_cyc_C')); put('R', n('pre_cyc_A'));
-  put('T', n('pre_S')); put('U', n('pre_C')); put('V', n('pre_A'));
+  put('L', n('pre_ar_S')); put('M', n('pre_ar_C')); put('N', zAx(n('pre_ar_C'), n('pre_ar_A')));
+  put('P', n('pre_cyc_S')); put('Q', n('pre_cyc_C')); put('R', zAx(n('pre_cyc_C'), n('pre_cyc_A')));
+  put('T', n('pre_S')); put('U', n('pre_C')); put('V', zAx(n('pre_C'), n('pre_A')));
   put('X', zVaDec(d.pre_udva)); put('Y', zVaDec(d.pre_cdva));
   put('Z', n('pre_hoa_rms')); put('AA', n('pre_q8')); put('AB', d.pre_comments);
   put('AC', {date:d.surgery_date});
   const k1 = n('pre_k1'), k2 = n('pre_k2');
   put('AD', n('pre_km') ?? (k1!==null && k2!==null ? Math.round((k1+k2)/2*100)/100 : null));
-  put('AE', n('pre_q8')); put('AF', n('pre_pachy_thin'));
+  put('AE', n('pre_q8')); put('AF', pachyFor(d));      /* CCT column: the pachymetry used for RST (thinnest unless CCT chosen) */
   put('AG', n('tx_power_ant')); put('AH', n('tx_power_post_c') ?? n('tx_power_post_p'));
-  put('AI', n('tx_S')); put('AJ', n('tx_C')); put('AK', n('tx_A'));
+  put('AI', n('tx_S')); put('AJ', n('tx_C')); put('AK', zAx(n('tx_C'), n('tx_A')));
   const tSE = n('tx_target_se'), tC = n('tx_target_C');
   if(tSE!==null){ put('AL', Math.round((tSE - (tC ?? 0)/2)*100)/100); put('AM', tC ?? 0); } else put('AM', tC);
   const aS = n('tx_adjustment'), aC = n('tx_adjustment_C');
@@ -2555,8 +2688,8 @@ function ziemerRow(e, p, site, num){
     const x = v.data || {}, m = q => numVal(x[q]), at = i => zOff(c, i);
     if(x.dna){ put(at(13), 'Did not attend'); continue; }
     put(c, {date:x.date});
-    put(at(1), m('ar_S')); put(at(2), m('ar_C')); put(at(3), m('ar_A'));
-    put(at(5), m('S')); put(at(6), m('C')); put(at(7), m('A'));
+    put(at(1), m('ar_S')); put(at(2), m('ar_C')); put(at(3), zAx(m('ar_C'), m('ar_A')));
+    put(at(5), m('S')); put(at(6), m('C')); put(at(7), zAx(m('C'), m('A')));
     put(at(9), zVaDec(x.udva)); put(at(10), zVaDec(x.cdva));
     put(at(11), m('hoa_rms')); put(at(12), m('q8'));
     put(at(13), [x.cx && x.cx!=='None' ? x.cx : '', x.comments || ''].filter(Boolean).join(' · '));
@@ -2593,7 +2726,7 @@ function ziemerSheetXml(tpl, rows){
 const zSheetName = s => (String(s||'').replace(/[\[\]:*?\/\\]/g,' ').replace(/^'+|'+$/g,'').replace(/\s+/g,' ').trim().slice(0,31)) || 'Clinic name';
 
 /* rows of the chosen eyes -> Ziemer's workbook (Uint8Array) */
-async function ziemerWorkbook(eyes, sheetName){
+async function ziemerWorkbook(eyes, sheetName, pidMode='code'){
   const Z = await zipLib();
   const bin = Uint8Array.from(atob(ZTPL.zip), ch=>ch.charCodeAt(0));
   const files = Z.unzipSync(bin), txt = k => Z.strFromU8(files[k]), set = (k, s) => { files[k] = Z.strToU8(s); };
@@ -2601,7 +2734,7 @@ async function ziemerWorkbook(eyes, sheetName){
     return String(pa.patient_code).localeCompare(String(pb.patient_code), undefined, {numeric:true}) || (a.side==='OD' ? -1 : 1); });
   const nums = {}; let k = 0;
   const rows = order.map(e=>{ const p = patientById(e.patient_id) || {}; if(!nums[e.patient_id]) nums[e.patient_id] = ++k;
-    return ziemerRow(e, p, siteById(e.site_id), nums[e.patient_id]); });
+    return ziemerRow(e, p, siteById(e.site_id), nums[e.patient_id], pidMode); });
   const sh = ziemerSheetXml(txt('xl/worksheets/sheet3.xml'), rows);
   set('xl/worksheets/sheet3.xml', sh.xml);
   set('xl/tables/table1.xml', txt('xl/tables/table1.xml').split('{{LAST}}').join(String(sh.last)));
@@ -2621,7 +2754,8 @@ async function runZiemerExport(){
     const op = eyes.filter(e=>isoOk((e.data||{}).surgery_date));
     if(!op.length){ toast('No operated eyes match these filters.', true); return; }
     const one = f.site!=='all' ? siteById(f.site) : (S.profile.site_id ? siteById(S.profile.site_id) : null);
-    const wb = await ziemerWorkbook(op, one ? one.name : 'All hospitals');
+    const pidMode = $('#xPid') && $('#xPid').value==='hn' && isHospitalAcct() ? 'hn' : 'code';
+    const wb = await ziemerWorkbook(op, one ? one.name : 'All hospitals', pidMode);
     const tag = [one ? one.code : 'AllHospitals', f.proc!=='all' ? f.proc : ''].filter(Boolean).join('_').replace(/[^\w-]+/g,'-');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([wb.bytes], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
@@ -5495,7 +5629,7 @@ function printPatient(p){
     ['Analysis', d=>(d.include_flag||'Include')==='Exclude' ? `Excluded${d.exclude_reason?': '+esc(d.exclude_reason):''}` : 'Included'],
     ['Enhancement', d=>d.enh_flag==='Yes' ? `Yes · ${dmy(d.enh_date)}${d.enh_procedure?' · '+esc(d.enh_procedure):''}${d.enh_reason?' · '+esc(d.enh_reason):''}` : '']]);
   /* pre-op refraction and visual acuity */
-  const rx = (label, S_, C_, A_, u, c) => has(S_)||has(C_)||has(u)||has(c) ? `<td>${label}</td><td class="n">${D2(S_)}</td><td class="n">${D2(C_)}</td><td class="n">${nm(C_)?AX(A_):'–'}</td><td class="n">${SEv(S_,C_)}</td><td>${VA(u)}</td><td>${VA(c)}</td>` : '';
+  const rx = (label, S_, C_, A_, u, c) => has(S_)||has(C_)||has(u)||has(c) ? `<td>${label}</td><td class="n">${D2(S_)}</td><td class="n">${D2(C_)}</td><td class="n">${nm(C_)===null?'–':AX(nm(C_)===0 && nm(A_)===null ? 0 : A_)}</td><td class="n">${SEv(S_,C_)}</td><td>${VA(u)}</td><td>${VA(c)}</td>` : '';
   const preRx = byEye(d=>[
     rx('Manifest', d.pre_S, d.pre_C, d.pre_A, d.pre_udva, d.pre_cdva),
     rx('Cycloplegic', d.pre_cyc_S, d.pre_cyc_C, d.pre_cyc_A, d.pre_cyc_udva, d.pre_cyc_cdva),
@@ -5516,7 +5650,7 @@ function printPatient(p){
   /* treatment: what was entered, target, adjustment, resulting laser correction */
   const txRx = byEye(d=>{ const V = Object.fromEntries(Object.entries(d).map(([k,v])=>[k, v==null?'':String(v)])); const lc = laserCorrection(V);
     const tC = nm(d.tx_target_C) ?? 0, tSE = nm(d.tx_target_se);
-    const r = (label, S_, C_, A_, se) => `<td>${label}</td><td class="n">${D2(S_)}</td><td class="n">${D2(C_)}</td><td class="n">${nm(C_)?AX(A_):'–'}</td><td class="n">${se}</td>`;
+    const r = (label, S_, C_, A_, se) => `<td>${label}</td><td class="n">${D2(S_)}</td><td class="n">${D2(C_)}</td><td class="n">${nm(C_)===null?'–':AX(nm(C_)===0 && nm(A_)===null ? 0 : A_)}</td><td class="n">${se}</td>`;
     return [has(d.tx_S)||has(d.tx_C) ? r('Entered in laser', d.tx_S, d.tx_C, d.tx_A, SEv(d.tx_S, d.tx_C)) : '',
       tSE!==null ? r('Target', tSE - tC/2, tC, d.tx_target_A, f2(tSE)) : '',
       has(d.tx_adjustment) ? r('Nomogram adjustment', d.tx_adjustment, 0, null, f2(nm(d.tx_adjustment))) : '',
