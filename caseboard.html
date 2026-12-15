@@ -1874,7 +1874,7 @@ function cbItemModal(key){
       ${state==='dna' ? `<p class="small muted">The patient did not come (or will not come) for the ${cbStageL(stage)} visit of ${e.side}: all cards of this visit. It leaves the to-do lists and counts as “did not attend” in Reports. Undo by choosing another status.</p>` : ''}
       ${(T && T.maps) || isTx || type==='exam' ? cbFilesHtml(p, e, phase==='pre'?'pre':isTx?'tx':stage, T && T.maps) : ''}
       <div id="cbMsg"></div>
-      <div class="acts" style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap">${isEditor() && !isTx && !cbHas(src, T.keys) && !(T.filesOnly && cbMaps(e, stage).length) ? '<button class="btn dang" id="cbDel" style="margin-right:auto">Remove card</button>' : ''}<button class="btn" data-close>Close</button>${isEditor()?'<button class="btn pri" id="cbOk">Save</button>':''}</div>`;
+      <div class="acts" style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap">${isEditor() && !isTx && !cbHas(src, T.keys) && !(T.filesOnly && cbMaps(e, stage).length) ? '<button class="btn dang" id="cbDel" style="margin-right:auto">Remove card</button>' : ''}${isEditor() && cbHas(src, fields.map(f=>f.k)) ? `<button class="btn dang" id="cbClr" style="margin-right:auto" title="Delete the values recorded on this card (for a wrong entry)">Clear values</button>` : ''}<button class="btn" data-close>Close</button>${isEditor()?'<button class="btn pri" id="cbOk">Save</button>':''}</div>`;
     loadThumbs().catch(()=>{});
     box.querySelectorAll('[data-st]').forEach(b=>b.onclick = ()=>{ Object.assign(V, cbRead(box)); const d = $('#cbDate', box); if(d) dateV = d.value; state = b.dataset.st; E = {}; draw(); });
     box.querySelectorAll('[data-cbup]').forEach(b=>b.onclick = ()=>{ const [ue, us, um] = b.dataset.cbup.split('|'); openUpload(p.id, {eye:ue, stage:us, modality:um}); });
@@ -1909,6 +1909,19 @@ function cbItemModal(key){
     cbWireLive(box, F); kAutos(); rstLive();
     const ok = $('#cbOk', box); if(ok) ok.onclick = () => { const go = () => save().catch(err=>toast(errText(err), true));
       if(state==='done' && cbVaGate(vaScope, box, () => ok.click())) return; go(); };
+    /* clear what this card holds in the database (a wrong entry); the card stays, back to “to do” */
+    const clr = $('#cbClr', box); if(clr) clr.onclick = async () => {
+      const what = isTx ? `the treatment values of ${e.side} (laser entry, target, parameters, surgeon, device). The surgery date stays`
+        : phase==='pre' ? `the ${T.l} values of ${e.side} (pre-op)` : `the ${T.l} values of ${e.side} at ${cbStageL(stage)}`;
+      if(!confirm(`Clear ${what}?\nThis cannot be undone.`)) return;
+      try{
+        if(!e.data.plan && !isTx) await cbPatchPlan(e, P=>P);      /* older record: keep its card list, so the card stays (as to do / not recorded) */
+        if(phase==='post') await cbPatchVisit(e, stage, {}, T.keys);
+        else if(isTx) await cbPatchEye(e, {}, fields.map(f=>f.k));
+        else { const others = cbItems(e).filter(i=>i.phase==='pre' && i.state==='done' && i.type!==type).length;
+          await cbPatchEye(e, {}, T.keys.concat(others || isoOk(e.data.surgery_date) ? [] : ['pre_date'])); }
+        await reloadPatient(p.id); closeModal(); render(); toast(`${title} ${e.side}: values cleared`);
+      }catch(err){ toast(errText(err), true); } };
     const del = $('#cbDel', box); if(del) del.onclick = async () => {
       try{ await cbPatchPlan(e, P=>{ if(phase==='pre'){ P.pre = P.pre.filter(t=>t!==type); delete P.at[type]; } else { P.post[stage] = (P.post[stage]||[]).filter(t=>t!==type); } return P; });
         await reloadPatient(p.id); closeModal(); render(); toast(`${title} ${e.side} removed from the case`); }catch(err){ toast(errText(err), true); } };
