@@ -854,6 +854,7 @@ async function render(){
   if(!S.user) return renderLogin();
   if(!S.profile) return renderPending();
   const [a,b,c] = route();
+  if(a!=='eye' && a!=='visit' && formState.key){ formState = {vals:null, errs:{}, key:'', auto:{}}; }   /* left the form (Cancel, a tab, Back): nothing typed is kept */
   let body='';
   try{
     if(!a || a==='home') body = await viewHome();
@@ -1343,9 +1344,9 @@ const CB_RX = {};
   set('S ar_S', [-3, 3, 0.25, 0]);                             /* follow-up sphere */
   set('C ar_C', [-3, 0, 0.25, 0]);                             /* follow-up cylinder */
   set('tx_S', [-12, 6, 0.25, -3]); set('tx_C', [-6, 0, 0.25, -0.75]);
-  set('tx_target_se', [-2, 2, 0.25, 0]); set('tx_target_C', [-2, 0, 0.25, 0]);
+  set('tx_target_se tx_target_S', [-2, 2, 0.25, 0]); set('tx_target_C', [-2, 0, 0.25, 0]);
   set('tx_adjustment', [-1, 1, 0.1, 0]); set('tx_adjustment_C', [-1, 1, 0.25, 0]);
-  set('pre_A pre_cyc_A pre_ar_A A ar_A tx_A tx_target_A pre_k1_axis pre_k2_axis', [0, 180, 5, 90]);   /* axis: 0 and every 5°, any whole degree can be typed */
+  set('pre_A pre_cyc_A pre_ar_A A ar_A tx_A tx_target_A tx_adjustment_A pre_k1_axis pre_k2_axis', [0, 180, 5, 90]);   /* axis: 0 and every 5°, any whole degree can be typed */
 })();
 function cbRxList(k){ const r = CB_RX[k]; if(!r) return null; const [a, b, st] = r, out = [];
   for(let i = 0, v = a; v <= b + 1e-9; i++, v = Math.round((a + i*st)*100)/100) out.push(v);
@@ -1518,11 +1519,13 @@ const EYE_SECTIONS = [
     {k:'tx_S', l:'Sphere entered (D)', ...R, min:-20, max:20, req:1},
     {k:'tx_C', l:'Cylinder entered (D)', ...R, min:-20, max:20, req:1},
     {k:'tx_A', l:'Axis entered (°)', t:'int', min:0, max:180},
-    {k:'tx_target_se', l:'Target SEQ (D)', ...R, min:-6, max:6, req:1, def:'0'},
+    {k:'tx_target_S', l:'Target sphere (D)', ...R, min:-6, max:6},           /* form only: target SEQ = sphere + cylinder/2 is what is saved */
+    {k:'tx_target_se', l:'Target SEQ (D)', ...R, min:-6, max:6, def:'0'},
     {k:'tx_target_C', l:'Target cylinder (D)', ...R, min:-6, max:6, def:'0'},
     {k:'tx_target_A', l:'Target cylinder axis (°)', t:'int', min:0, max:180},
     {k:'tx_adjustment', l:'Nomogram adjustment (D)', ...R, min:-3, max:3},
     {k:'tx_adjustment_C', l:'Nomogram adjustment cyl (D)', ...R, min:-3, max:3},
+    {k:'tx_adjustment_A', l:'Nomogram adjustment axis (°)', t:'int', min:0, max:180},
     {k:'tx_optical_zone', l:'Optical zone (mm)', t:'num', dp:2, min:4, max:10},
     {k:'tx_suction_time', l:'Suction time (s)', t:'int', min:0, max:600},
     {k:'tx_treatment_time', l:'Treatment time (s)', t:'int', min:0, max:600},
@@ -1579,11 +1582,19 @@ function numCheck(f, raw, E){
   return f.t==='num' && f.dp!==undefined ? Math.round(v*10**f.dp)/10**f.dp : v;
 }
 /* returns {E, data}; data uses the Analyzer's keys and conventions */
+/* target: sphere, cylinder, axis are entered; the target SEQ (what the Analyzer uses) = sphere + cylinder / 2 */
+const r2 = x => Math.round(x*100)/100;
+function syncTargetSE(V){ if(!('tx_target_S' in V)) return V;
+  const S0 = numVal(V.tx_target_S), C0 = numVal(V.tx_target_C);
+  if(String(V.tx_target_S??'').trim()!=='' && S0===null) return V;      /* typing error: leave it to the check */
+  V.tx_target_se = fmtNum(EF.tx_target_se, r2((S0 ?? 0) + (C0 ?? 0)/2)); return V; }
+const targetSOf = V => { const se = numVal(V.tx_target_se); return se===null ? '' : fmtNum(EF.tx_target_S, r2(se - (numVal(V.tx_target_C) ?? 0)/2)); };
 /* treatment entered: target and adjustment not set are 0 (and saved as 0) */
 function txZeroDefaults(out){
   if(out.tx_S===undefined && out.tx_C===undefined) return out;
   for(const k of ['tx_target_se','tx_target_C','tx_adjustment','tx_adjustment_C']) if(out[k]===undefined) out[k] = 0;
   if(out.tx_target_C===0 && out.tx_target_A===undefined) out.tx_target_A = 0;
+  if(out.tx_adjustment_C===0 && out.tx_adjustment_A===undefined) out.tx_adjustment_A = 0;
   return out;
 }
 function validateEye(vals, patient, side){
@@ -1596,11 +1607,13 @@ function validateEye(vals, patient, side){
     const er = fieldErr(f, raw); if(er){ E[f.k]=er; continue; }
     out[f.k] = f.t==='va' ? raw.toUpperCase().replace(/[−–]/g,'-') : raw;
   }
+  if('tx_target_S' in vals && !E.tx_target_S && !E.tx_target_C) out.tx_target_se = r2((out.tx_target_S ?? 0) + (out.tx_target_C ?? 0)/2);
+  delete out.tx_target_S;
   txZeroDefaults(out);
   if(out.surgery_date && out.surgery_date > todayISO()) E.surgery_date='Surgery date is in the future';
   if(out.pre_date && out.surgery_date && out.pre_date > out.surgery_date) E.pre_date='After the surgery date';
   if(out.enh_date && out.surgery_date && out.enh_date < out.surgery_date) E.enh_date='Before the surgery date';
-  for(const [c,a] of [['pre_C','pre_A'],['pre_cyc_C','pre_cyc_A'],['pre_ar_C','pre_ar_A'],['tx_C','tx_A'],['tx_target_C','tx_target_A']])
+  for(const [c,a] of [['pre_C','pre_A'],['pre_cyc_C','pre_cyc_A'],['pre_ar_C','pre_ar_A'],['tx_C','tx_A'],['tx_target_C','tx_target_A'],['tx_adjustment_C','tx_adjustment_A']])
     if(out[c]!==undefined && out[c]!==0 && out[a]===undefined) E[a]='Axis required when cylinder is not 0';
   if(out.include_flag==='Exclude' && !out.exclude_reason) E.exclude_reason='Give the reason';
   if(out.pre_iop===undefined) delete out.pre_iop_m;          /* method only means something with a reading */
@@ -1620,6 +1633,7 @@ function validateEye(vals, patient, side){
   }
   if(out.tx_target_C>0){ out.tx_target_C=-out.tx_target_C; out.tx_target_A=(out.tx_target_A+90)%180; }
   if(out.tx_target_C===0) out.tx_target_A = 0; else if(out.tx_target_C===undefined) delete out.tx_target_A;
+  if(out.tx_adjustment_C===0) out.tx_adjustment_A = 0;
   if(out.pre_km===undefined && out.pre_k1!==undefined && out.pre_k2!==undefined) out.pre_km = Math.round((out.pre_k1+out.pre_k2)/2*100)/100;
   if(out.include_flag==='Include') delete out.exclude_reason;
   if(out.enh_flag!=='Yes') ['enh_date','enh_procedure','enh_reason'].forEach(k=>delete out[k]);
@@ -1666,13 +1680,13 @@ function laserCorrection(V){
   const tC = n('tx_target_C') ?? 0, tSE = n('tx_target_se') ?? 0;
   const t = toMinusCyl(tSE - tC/2, tC, n('tx_target_A') ?? m.A ?? 0);
   const adj = n('tx_adjustment') ?? 0, aC = n('tx_adjustment_C') ?? 0;
-  const pm = toPV(m.S, m.C, m.A), pt = toPV(t.S, t.C, t.A), pa = toPV(adj, aC, m.A ?? 0);
+  const pm = toPV(m.S, m.C, m.A), pt = toPV(t.S, t.C, t.A), pa = toPV(adj, aC, n('tx_adjustment_A') ?? m.A ?? 0);
   return fromPV({M: pm.M - pt.M + pa.M, J0: pm.J0 - pt.J0 + pa.J0, J45: pm.J45 - pt.J45 + pa.J45});
 }
 /* treatment rows filled automatically until you change them (Auto filled ⇄ Manual):
    laser entry = pre-op manifest · target = CLEAR nomogram by age (nomogram on “Auto-fill”), otherwise 0 ·
    adjustment = CLEAR nomogram table (same), otherwise 0 · cylinders 0, axis 0 */
-const TX_ROWS = {tx:['tx_S','tx_C','tx_A'], tgt:['tx_target_se','tx_target_C','tx_target_A'], adj:['tx_adjustment','tx_adjustment_C']};
+const TX_ROWS = {tx:['tx_S','tx_C','tx_A'], tgt:['tx_target_S','tx_target_C','tx_target_A','tx_target_se'], adj:['tx_adjustment','tx_adjustment_C','tx_adjustment_A']};
 const TX_ROW_OF = Object.fromEntries(Object.entries(TX_ROWS).flatMap(([r,ks])=>ks.map(k=>[k,r])));
 function txAutoRow(row, V, age, nomoOn){
   const clear = V.procedure==='CLEAR' && nomoOn;
@@ -1680,9 +1694,9 @@ function txAutoRow(row, V, age, nomoOn){
     if(S0===null && C0===null) return {};
     return {tx_S: S0===null ? '' : fmtNum(EF.tx_S, S0), tx_C: C0===null ? '' : fmtNum(EF.tx_C, C0), tx_A: A0!==null ? String(A0) : C0===0 ? '0' : ''}; }
   if(row==='tgt'){ let t = 0; if(clear){ const a = nomoAgeTarget(age); if(a.t!==null) t = a.t; }
-    return {tx_target_se: fmtNum(EF.tx_target_se, t), tx_target_C: fmtNum(EF.tx_target_C, 0), tx_target_A: '0'}; }
+    return {tx_target_S: fmtNum(EF.tx_target_S, t), tx_target_C: fmtNum(EF.tx_target_C, 0), tx_target_A: '0', tx_target_se: fmtNum(EF.tx_target_se, t)}; }
   if(row==='adj'){ let a = 0; if(clear){ const n = nomoAdjust(V); if(n.adj!==null) a = n.adj; }
-    return {tx_adjustment: fmtNum(EF.tx_adjustment, a), tx_adjustment_C: fmtNum(EF.tx_adjustment_C, 0)}; }
+    return {tx_adjustment: fmtNum(EF.tx_adjustment, a), tx_adjustment_C: fmtNum(EF.tx_adjustment_C, 0), tx_adjustment_A: '0'}; }
   return {};
 }
 /* is the row what auto would put there? (blank target / adjustment = 0; no cylinder = axis 0) */
@@ -1693,7 +1707,9 @@ function txRowIsAuto(row, V, age, nomoOn){
   return Object.entries(a).every(([k, v]) => { const x = nz(k, V[k]), y = nz(k, v); return x===y || (x!==null && y!==null && Math.abs(x-y)<1e-9); });
 }
 function fillTxRows(V, auto, age, nomoOn){
+  syncTargetSE(V);
   for(const r of ['tx','tgt','adj']) if(auto[r]) Object.assign(V, txAutoRow(r, V, age, nomoOn));
+  syncTargetSE(V);
   if(auto.adj && V.procedure==='CLEAR' && nomoOn && !V.nomogram_version && nomoAdjust(V).adj!==null) V.nomogram_version = NOMO.label;
 }
 function txAutoNote(row, V, nomoOn){
@@ -1717,7 +1733,7 @@ const NOMO_KEY = 'zreg_nomo';
 /* over 40 the document leaves the target to the surgeon: quick choices (distance → monovision near eye) */
 const TGT_PICKS = [[0,'plano / distance eye'],[-0.25,''],[-0.5,'mini-monovision'],[-0.75,'monovision'],[-1,'monovision'],[-1.25,'near eye'],[-1.5,'near eye']];
 const NOMO_MODES = {auto:'Auto-fill suggestions', show:'Show suggestions only', off:'Off'};
-function nomoMode(){ try{ const v=localStorage.getItem(NOMO_KEY); return NOMO_MODES[v]?v:'auto'; }catch(_){ return 'auto'; } }
+function nomoMode(){ return 'auto'; }        /* the Auto filled / Manual switch on each treatment row decides */
 function setNomoMode(v){ try{ localStorage.setItem(NOMO_KEY, v); }catch(_){} }
 const bandText = b => b[1]===Infinity ? `≥ −${b[0].toFixed(2)}` : `−${b[0].toFixed(2)} to −${b[1].toFixed(2)}`;
 function nomoAgeTarget(age){
@@ -1742,7 +1758,7 @@ function applyNomo(V){ fillTxRows(V, formState.auto, numVal(V.age_years), formSt
 function nomoPanel(V){
   if(V.procedure!=='CLEAR') return '';
   const mode = formState.nomo, A = formState.auto;
-  const sel = `<select id="nomomode">${Object.entries(NOMO_MODES).map(([k,l])=>`<option value="${k}" ${mode===k?'selected':''}>${l}</option>`).join('')}</select>`;
+  const sel = '';
   if(mode==='off') return `<div class="nomo off" id="nomo"><div class="nh"><b>CLEAR nomogram</b><span class="sp"></span>${sel}</div></div>`;
   const a = nomoAgeTarget(numVal(V.age_years)), n = nomoAdjust(V), over40 = numVal(V.age_years) > 40;
   const tNow = numVal(V.tx_target_se), aNow = numVal(V.tx_adjustment);
@@ -1763,6 +1779,7 @@ function nomoPanel(V){
 }
 
 function applyAutos(V, patient){
+  syncTargetSE(V);
   const d0 = eyeDerived(V, patient), A = formState.auto;
   if(A.age && d0.age!==null) V.age_years = String(d0.age);
   if(A.rsb && d0.rsb!==null) V.tx_rsb = String(d0.rsb);
@@ -1790,6 +1807,7 @@ function viewEyeForm(pid, side){
     delete d.meds;
     const vals = Object.fromEntries(Object.entries(d).map(([k,v])=>[k, v===null||v===undefined?'':String(v)]));
     if(e && vals.pre_iop_m===undefined) vals.pre_iop_m = vals.pre_iop ? IOP_DEFAULT : '';     /* saved without a method = not measured */
+    vals.tx_target_S = targetSOf(vals);
     const der = eyeDerived(vals, p);
     formState = {vals, errs:{}, key,
       auto:{ age: !e || vals.age_years==='' || (der.age!==null && String(der.age)===vals.age_years),
@@ -1867,12 +1885,12 @@ function viewEyeForm(pid, side){
           <tr class="ref"><th scope="row">Pre-op manifest</th><td class="calc" id="r_S">${numVal(V.pre_S)===null?'–':f2(numVal(V.pre_S))}</td><td class="calc" id="r_C">${numVal(V.pre_C)===null?'–':f2(numVal(V.pre_C))}</td><td class="calc" id="r_A">${esc(V.pre_A!==undefined && V.pre_A!=='' ? V.pre_A : numVal(V.pre_C)===0 ? '0' : '–')}</td>${out('r_SE', d.preSE)}<td class="gap"></td>
             <td colspan="2"></td></tr>
           <tr class="${auto?'auto':''}"><th scope="row">Entered in laser <b>*</b></th>${cell('tx_S')}${cell('tx_C')}${cell('tx_A')}${out('c_txSE', d.txSE)}<td class="gap"></td><td colspan="2" class="afc">${afmHtml('tx', A.tx, txAutoNote('tx', V, nOn))}</td></tr>
-          <tr class="${A.tgt?'auto':''}"><th scope="row">Target</th><td class="calc" id="c_tS" title="Target sphere = target SEQ − cylinder ÷ 2">${d.tS===null?'–':f2(d.tS)}</td>${cell('tx_target_C')}${cell('tx_target_A')}${cell('tx_target_se')}<td class="gap"></td><td colspan="2" class="afc">${afmHtml('tgt', A.tgt, txAutoNote('tgt', V, nOn))}</td></tr>
-          <tr class="adj${A.adj?' auto':''}"><th scope="row">Adjustment</th>${cell('tx_adjustment')}${cell('tx_adjustment_C')}<td class="calc">–</td>${out('c_adjSE', adjSE(V))}<td class="gap"></td>
+          <tr class="${A.tgt?'auto':''}"><th scope="row">Target</th>${cell('tx_target_S')}${cell('tx_target_C')}${cell('tx_target_A')}${out('c_tSE', numVal(V.tx_target_se))}<td class="gap"></td><td colspan="2" class="afc">${afmHtml('tgt', A.tgt, txAutoNote('tgt', V, nOn))}</td></tr>
+          <tr class="adj${A.adj?' auto':''}"><th scope="row">Adjustment</th>${cell('tx_adjustment')}${cell('tx_adjustment_C')}${cell('tx_adjustment_A')}${out('c_adjSE', adjSE(V))}<td class="gap"></td>
             <td colspan="2" class="afc">${afmHtml('adj', A.adj, txAutoNote('adj', V, nOn))}</td></tr>
           <tr class="lc"><th scope="row">Laser correction</th>${lcCells(d.lc)}<td class="gap"></td><td colspan="2" class="small muted">= entered − target + adjustment<br>compare with “Total Correction” on the laser</td></tr>
         </tbody></table></div>
-      <p class="hint small">Rows marked <b>Auto filled</b> follow the pre-op manifest / nomogram; changing a value makes the row <b>Manual</b>, and <b>Auto filled</b> puts the automatic values back. Target and adjustment left blank are saved as 0; the adjustment cylinder is at the manifest axis. Target SEQ is the column under SEQ.</p>
+      <p class="hint small">Rows marked <b>Auto filled</b> follow the pre-op manifest / nomogram; changing a value makes the row <b>Manual</b>, and <b>Auto filled</b> puts the automatic values back. Target and adjustment left blank are saved as 0. Target SEQ = sphere + cylinder ÷ 2 (saved for the Analyzer). The adjustment cylinder is at its own axis.</p>
       ${nomoPanel(V)}
       <h3 class="sub">Treatment parameters</h3>
       <div class="cols3">
@@ -1969,7 +1987,7 @@ function wireEyeForm(){
     const np = $('#nomo'); if(np){ np.outerHTML = nomoPanel(V); const m=$('#nomomode'); if(m) m.onchange = nomoChange; }
     const put = (id, v) => { const c=$('#'+id); if(c) c.textContent = v===null||v===undefined ? '–' : f2(v); };
     put('c_preSE', d.preSE); put('r_S', numVal(V.pre_S)); put('r_C', numVal(V.pre_C)); put('r_SE', d.preSE);
-    const ra=$('#r_A'); if(ra) ra.textContent = V.pre_A!==undefined && V.pre_A!=='' ? V.pre_A : numVal(V.pre_C)===0 ? '0' : '–'; put('c_txSE', numVal(V.tx_S)!==null ? seqOf(numVal(V.tx_S), numVal(V.tx_C)) : null); put('c_tS', d.tS);
+    const ra=$('#r_A'); if(ra) ra.textContent = V.pre_A!==undefined && V.pre_A!=='' ? V.pre_A : numVal(V.pre_C)===0 ? '0' : '–'; put('c_txSE', numVal(V.tx_S)!==null ? seqOf(numVal(V.tx_S), numVal(V.tx_C)) : null); put('c_tSE', numVal(V.tx_target_se));
     const lr = $('tr.lc', form); if(lr) lr.innerHTML = `<th scope="row">Laser correction</th>${lcCells(d.lc)}<td class="gap"></td><td colspan="2" class="small muted">= entered − target + adjustment<br>compare with “Total Correction” on the laser</td>`;
     const km = $('#n_km'); if(km) km.textContent = d.km!==null && !V.pre_km ? 'auto' : 'blank = (K1+K2)/2';
     const kmi = $('[data-f="pre_km"]', form); if(kmi) kmi.placeholder = d.km!==null ? d.km.toFixed(2) : '';
@@ -5954,7 +5972,7 @@ document.addEventListener('click', async ev => {
       case 'savevisit': await saveVisit(b.dataset.eye, b.dataset.code); break;
       case 'nomouse': formState.vals = {...formState.vals, ...readForm($('#eyeForm'))}; formState.auto[b.dataset.k] = true; { const m=formState.nomo; formState.nomo='auto'; applyAutos(formState.vals, patientById(route()[1])); formState.nomo=m; formState.auto[b.dataset.k] = m==='auto'; } render(); break;
       case 'nomotgt': { const V = formState.vals = {...formState.vals, ...readForm($('#eyeForm'))};
-        const tC = numVal(V.tx_target_C) ?? 0; V.tx_target_se = fmtNum(EF.tx_target_se, Number(b.dataset.v) + tC/2); formState.auto.tgt = false; render(); break; }
+        const tC = numVal(V.tx_target_C) ?? 0; V.tx_target_S = fmtNum(EF.tx_target_S, Number(b.dataset.v)); V.tx_target_se = fmtNum(EF.tx_target_se, Number(b.dataset.v) + tC/2); formState.auto.tgt = false; render(); break; }
       case 'autoon': formState.vals = {...formState.vals, ...readForm($('#eyeForm'))}; formState.auto[b.dataset.k] = true; render(); break;
       case 'delvisit': {
         const v = S.visits.find(x=>x.id===id), e = S.eyes.find(x=>x.id===v.eye_id);
