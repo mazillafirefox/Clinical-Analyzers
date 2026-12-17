@@ -574,6 +574,13 @@ tr.catrow.off td{color:#8A8A8A}
 .cbvaov{position:fixed;inset:0;z-index:300;background:rgba(30,32,36,.45);display:flex;align-items:flex-start;justify-content:center;padding:60px 16px}
 .cbvaov .md{background:#fff;border-radius:12px;max-width:520px;width:100%;box-shadow:0 12px 40px rgba(0,0,0,.25)}
 .cbvaov .mh{padding:14px 18px 0} .cbvaov .mh h2{margin:0;font-size:17px} .cbvaov .mb{padding:12px 18px 16px}
+
+/* date + optional time: same date field as the other cards */
+.cbdt{display:flex;gap:8px;flex-wrap:nowrap;width:max-content;max-width:100%}
+.form .f:has(>.cbdt){grid-column:1/-1}
+.cbdt input[type=date]{flex:none;width:212px}
+.cbdt input[type=time]{flex:none;width:150px}
+.cbdate input[type=date]{width:212px}
 </style>
 </head>
 <body>
@@ -1362,6 +1369,18 @@ const cbCaseOf = (p, eid) => cbCases(p).find(c=>c.eyes.some(e=>e.id===eid));
 const cbStatus = c => c.items.every(cbClosed) ? 'done' : 'active';
 const cbPhaseDone = (c, ph) => { const a = c.items.filter(i=>i.phase===ph); return [a.filter(cbClosed).length, a.length]; };
 const cbEyes = c => c.eyes.map(e=>e.side).join(' + ');
+/* date + time as two fields: the date is the same date field as every other card; the time is optional.
+   The combined value (YYYY-MM-DD or YYYY-MM-DDTHH:MM) sits in a hidden input that the code reads. */
+function cbDTField(attrs, v, label){
+  v = v || ''; const d = v.slice(0,10), t = v.length > 10 ? v.slice(11,16) : '';
+  return `<span class="cbdt"><input type="date" data-dtd value="${esc(d)}" aria-label="${esc(label||'Date')}"><input type="time" data-dtt step="300" value="${esc(t)}" aria-label="Time (optional)" title="Time (optional)"><input type="hidden" ${attrs} value="${esc(v)}"></span>`;
+}
+function cbDTWire(scope){
+  scope.querySelectorAll('.cbdt').forEach(w=>{ if(w._dt) return; w._dt = 1;
+    const d = w.querySelector('[data-dtd]'), t = w.querySelector('[data-dtt]'), h = w.querySelector('input[type=hidden]');
+    const sync = () => { h.value = d.value ? d.value + (t.value ? 'T' + t.value : '') : ''; h.dispatchEvent(new Event('input')); };
+    d.addEventListener('input', sync); d.addEventListener('change', sync); t.addEventListener('input', sync); t.addEventListener('change', sync); });
+}
 const cbDT = s => s ? (s.length>10 ? `${dm(s.slice(0,10))} ${s.slice(11,16)}` : dm(s)) : '';
 function cbNext(c){
   if(cbStatus(c)==='done') return 'All steps done';
@@ -1370,7 +1389,7 @@ function cbNext(c){
   const tx = c.items.filter(i=>i.phase==='tx' && i.state!=='done');
   if(tx.some(i=>i.state==='todo')) return '<b>Next:</b> Schedule the surgery';
   if(tx.length){ const d = tx.map(i=>i.at).sort()[0], n = daysBetween(todayISO(), d.slice(0,10));
-    return n > 0 ? `<b>Next:</b> Surgery ${cbDT(d)} · ${n} day${n>1?'s':''} left` : n===0 ? `<b>Today:</b> Surgery ${d.slice(11,16)}` : `<b>Next:</b> Record the surgery (${dm(d.slice(0,10))})`; }
+    return n > 0 ? `<b>Next:</b> Surgery ${cbDT(d)} · ${n} day${n>1?'s':''} left` : n===0 ? `<b>Today:</b> Surgery${d.length>10 ? ' '+d.slice(11,16) : ''}` : `<b>Next:</b> Record the surgery (${dm(d.slice(0,10))})`; }
   const post = c.items.filter(i=>i.phase==='post' && !cbClosed(i));
   const by = s => post.filter(i=>i.f && i.f.status===s), lbl = xs => [...new Set(xs.map(i=>cbStageL(i.stage)))].join(', ');
   if(by('overdue').length) return `<b>Missed:</b> ${lbl(by('overdue'))}`;
@@ -1818,9 +1837,9 @@ function cbItemModal(key){
       ${phase==='post' ? (f ? `<div class="note">Planned <b>${dmy(f.on)}</b> (day ${VISITS.find(x=>x.k===stage).days}). Counts in the Outcomes Analyzer from <b>${dmy(f.from)}</b> to <b>${dmy(f.to)}</b> (day ${f.lo}–${f.hi}).</div>` : `<div class="note">The surgery date of ${e.side} is not recorded yet: the follow-up dates start from it.</div>`) : ''}
       ${it.state==='skip' ? `<div class="banner warn">${phase==='pre' ? `Operated without this pre-op measurement recorded.` : `The ${cbStageL(stage)} visit is recorded (${dmy(it.date)}) without this measurement.`} Record it below if it was done.</div>` : ''}
       ${isEditor() ? `<div class="cbseg" style="margin:4px 0 12px">${sts.map(([k,l])=>`<button data-st="${k}" class="${state===k?'on':''}">${l}</button>`).join('')}</div>` : ''}
-      ${state==='sched' ? (phase==='post'
+      ${state==='sched' ? '<div class="cbdate">' + (phase==='post'
           ? `<div class="form"><div class="f"><label for="cbAt">Appointment date · ${cbStageL(stage)} ${e.side}</label><input type="date" id="cbAt" value="${esc(f && f.appt || (f ? (f.on < todayISO() ? todayISO() : f.on) : ''))}" ${f?`min="${esc(e.data.surgery_date)}"`:''}><span class="hint">One appointment for the whole ${cbStageL(stage)} visit of ${e.side} (all its cards). The planned day and window do not change.</span></div></div>`
-          : `<div class="form"><div class="f"><label for="cbAt">${isTx?'Surgery':'Appointment'} · date and time</label><input type="datetime-local" id="cbAt" value="${esc(it.at||'')}"></div></div>`) + '<div id="cbAtMsg"></div>' : ''}
+          : `<div class="form"><div class="f"><label>${isTx?'Surgery':'Appointment'} · date and time <span class="muted small">(time optional)</span></label>${cbDTField('id="cbAt"', it.at, isTx?'Surgery date':'Appointment date')}</div></div>`) + '</div><div id="cbAtMsg"></div>' : ''}
       ${state==='done' ? `<div class="cbdate"><div class="form"><div class="f" data-ff="__date"><label for="cbDate">${esc(dLabel)} <b>*</b></label><input type="date" id="cbDate" value="${esc(dateV)}" max="${todayISO()}"><span class="err"></span></div><div id="cbDMsg" class="small" style="align-self:end"></div></div>
           ${isTx ? '' : `<span class="hint">One date for all ${phase==='pre'?'pre-op measurements':cbStageL(stage)+' measurements'} of ${e.side} — the registry's ${phase==='pre'?'“Assessment date”':'“Visit date”'}, as the Analyzer reads it.${sharedN?` Shared with ${sharedN} other card(s).`:''}</span>`}</div>
         ${isTx ? form : fields.length ? `<div class="form">${form}</div>` : `<p class="small muted">This card is done when a map is attached for ${e.side} at ${cbStageL(stage)}.</p>`}` : ''}
@@ -1847,6 +1866,7 @@ function cbItemModal(key){
       if(['surgeon_id'].includes(k)) el.addEventListener('change', ()=>{ if(window.cbRxClose) cbRxClose(); Object.assign(V, cbRead(box)); dateV = $('#cbDate', box).value;
         if(k==='surgeon_id' && V.device_serial){ const ok = devicesFor(L, L.surgeons.find(s=>s.name===V.surgeon_id)).map(deviceValue); if(!ok.includes(V.device_serial)) V.device_serial = ''; }
         const y = m.querySelector('.mb') ? m.querySelector('.mb').scrollTop : 0; draw(); if(m.querySelector('.mb')) m.querySelector('.mb').scrollTop = y; }); });
+    cbDTWire(box);
     const at = $('#cbAt', box);
     if(at){ const chk = () => { const v = at.value, msg = $('#cbAtMsg', box); msg.innerHTML = ''; if(!v) return;
         if(phase==='post' && f){ const n = daysBetween(e.data.surgery_date, v);
@@ -1938,11 +1958,12 @@ function cbNewCase(pid, proc){
     box.innerHTML = `<div class="muted small" style="margin:-4px 0 10px">${esc(p.patient_code)} · one record per eye, as in the registry (record ID ${esc(p.patient_code)}-OD / -OS)</div>
       <div class="cbseg" style="margin-bottom:12px">${['OD','OS'].map(s=>`<button data-eye="${s}" class="${eyes.includes(s)?'on':''}" ${free.includes(s)?'':`disabled title="${s} already has a record"`}>${s}${free.includes(s)?'':' ✓'}</button>`).join('')}</div>
       <div class="form"><div class="f"><label>Treatment</label><select id="cbProc">${EF.procedure.opts.map(o=>`<option ${o===proc?'selected':''}>${esc(o)}</option>`).join('')}</select></div>
-      ${['OD','OS'].map(s=>`<div class="f" ${eyes.includes(s)?'':'hidden'}><label>Planned surgery ${s} · date and time (optional)</label><input type="datetime-local" data-sd="${s}" value="${esc(sdv[s]||'')}"></div>`).join('')}</div>
+      ${['OD','OS'].map(s=>`<div class="f" ${eyes.includes(s)?'':'hidden'}><label>Planned surgery ${s} · date and time (optional)</label>${cbDTField(`data-sd="${s}"`, sdv[s], 'Planned surgery date '+s)}</div>`).join('')}</div>
       <div class="form"><div class="f wide"><label>Pre-op set</label><div style="display:flex;gap:14px;flex-wrap:wrap">${Object.keys(CB_PRE).map(t=>`<label class="chk"><input type="checkbox" data-pre="${t}" ${P.pre.includes(t)?'checked':''}> ${CB_PRE[t].l}</label>`).join('')}</div></div></div>
       <div class="note"><b>Follow-up from the ${esc(proc)} protocol</b><br>${VISITS.filter(V=>(P.post[V.k]||[]).length).map(V=>`${V.en}: ${P.post[V.k].map(t=>CB_POST[t].s).join(', ')}`).join('<br>')}<br><span class="muted">Change it under Protocols, or add or remove cards later.</span></div>
       <div id="cbNcMsg"></div>
       <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn" data-close>Cancel</button><button class="btn pri" id="cbNcOk">Create case</button></div>`;
+    cbDTWire(box);
     const keep = () => box.querySelectorAll('[data-sd]').forEach(i=>{ sdv[i.dataset.sd] = i.value; });
     box.querySelectorAll('[data-eye]').forEach(b=>b.onclick = ()=>{ keep(); const s = b.dataset.eye; eyes = eyes.includes(s) ? eyes.filter(x=>x!==s) : [...eyes, s].sort(); draw(); });
     $('#cbProc', box).onchange = ev => { keep(); proc = ev.target.value; draw(); };
