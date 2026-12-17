@@ -532,6 +532,8 @@ tr.catrow.off td{color:#8A8A8A}
 .cbmed .mh{font-weight:700;display:flex;flex-direction:column;gap:4px}
 .cbmed .ms b{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);display:block}
 .cbseg{display:inline-flex;border:1px solid var(--rule);border-radius:8px;overflow:hidden;background:#fff;flex-wrap:wrap}
+/* in a form field: as wide as its buttons, not the whole column */
+.f>.cbseg{align-self:flex-start;justify-self:start;width:max-content;max-width:100%}
 .cbseg button{border:0;background:none;padding:5px 12px;cursor:pointer;border-right:1px solid var(--rule);font:inherit}
 .cbseg button:last-child{border-right:0}
 .cbseg button.on{background:var(--graphite);color:#fff}
