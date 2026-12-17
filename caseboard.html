@@ -1368,7 +1368,7 @@ function cbCases(p){
 }
 const cbCaseOf = (p, eid) => cbCases(p).find(c=>c.eyes.some(e=>e.id===eid));
 const cbStatus = c => c.items.every(cbClosed) ? 'done' : 'active';
-const cbPhaseDone = (c, ph) => { const a = c.items.filter(i=>i.phase===ph); return [a.filter(cbClosed).length, a.length]; };
+const cbPhaseDone = (c, ph) => { const a = c.items.filter(i=>i.phase===ph); return [a.filter(i=>i.state==='done').length, a.length]; };   /* recorded cards (not “not recorded” / did not attend) */
 const cbEyes = c => c.eyes.map(e=>e.side).join(' + ');
 /* date + time as two fields: the date is the same date field as every other card; the time is optional.
    The combined value (YYYY-MM-DD or YYYY-MM-DDTHH:MM) sits in a hidden input that the code reads. */
@@ -1507,8 +1507,11 @@ function cbBoard(c){
       ${isEditor()?`<button class="cbadd" data-cb="addcard" data-case="${c.id}" data-phase="pre">+ Add measurements</button>`:''}</div>
     <div class="cbcol"><h3>Treatment ${cbCnt(c,'tx')}</h3><div class="cbpair ${c.eyes.length===1?'one':''}">${c.eyes.map(e=>cbCard(c, c.items.find(i=>i.phase==='tx' && i.e===e))).join('')}</div></div>
     <div class="cbcol"><h3>PostOp ${cbCnt(c,'post')}</h3>
-      ${cbStages(c).map(V=>{ const its = c.items.filter(i=>i.phase==='post' && i.stage===V.k), o = cbStageOpen(c, V), d = its.filter(cbClosed).length;
-        return `<div class="cbstage" data-cbstg="${c.id}|${V.k}"><span class="tg">${o?'▾':'▸'}</span><b>${V.en}</b> ${cbStageLine(c,V)} <span class="b ${d===its.length?'ok':'n'}">${d}/${its.length}</span></div>${o ? cbPairs(c, its) : ''}`; }).join('') || '<p class="muted small">No follow-up planned.</p>'}
+      ${cbStages(c).map(V=>{ const its = c.items.filter(i=>i.phase==='post' && i.stage===V.k), o = cbStageOpen(c, V), d = its.filter(i=>i.state==='done').length,
+          sk = its.filter(i=>i.state==='skip').length, dna = its.filter(i=>i.state==='dna').length, closed = its.every(cbClosed);
+        const badge = dna===its.length ? '<span class="b n">did not attend</span>'
+          : `<span class="b ${closed?'ok':'n'}" title="${d} recorded${sk?` · ${sk} not recorded at the visit`:''}${dna?` · ${dna} did not attend`:''} · ${its.length} cards">${d}/${its.length}</span>${sk?` <span class="small muted">${sk} not recorded</span>`:''}`;
+        return `<div class="cbstage" data-cbstg="${c.id}|${V.k}"><span class="tg">${o?'▾':'▸'}</span><b>${V.en}</b> ${cbStageLine(c,V)} ${badge}</div>${o ? cbPairs(c, its) : ''}`; }).join('') || '<p class="muted small">No follow-up planned.</p>'}
       ${isEditor()?`<button class="cbadd" data-cb="addcard" data-case="${c.id}" data-phase="post">+ Add follow-up measurements</button>`:''}</div></div>`;
 }
 function cbChip(c, it, withType){
@@ -1750,7 +1753,12 @@ function cbItemModal(key){
     put('pre_km', kmOf(g('pre_k1'), g('pre_k2')), auto.km, '(K1 + K2) / 2');
   };
   const dateKey = phase==='pre' ? 'pre_date' : isTx ? 'surgery_date' : 'date';
-  let dateV = (phase==='post' ? (it.v && it.v.data && it.v.data.date) : e.data[dateKey]) || (it.at && it.at.slice(0,10) <= todayISO() ? it.at.slice(0,10) : '') || todayISO();
+  /* a date not recorded yet: the other eye of the same case, if its date of this visit / pre-op is recorded (both eyes are usually seen the same day) */
+  const mate = (cbCaseOf(p, e.id) || {eyes:[]}).eyes.find(x=>x.id!==e.id);
+  const mateDate = !mate || isTx ? '' : phase==='post' ? (()=>{ const mv = visitOf(mate.id, stage); return mv && mv.data && !mv.data.dna && isoOk(mv.data.date) ? mv.data.date : ''; })()
+    : (isoOk(mate.data.pre_date) ? mate.data.pre_date : '');
+  let dateV = (phase==='post' ? (it.v && it.v.data && it.v.data.date) : e.data[dateKey]) || mateDate || (it.at && it.at.slice(0,10) <= todayISO() ? it.at.slice(0,10) : '') || todayISO();
+  const dateFromMate = !(phase==='post' ? (it.v && it.v.data && it.v.data.date) : e.data[dateKey]) && !!mateDate;
   const ageAt = d => p.birth_year && isoOk(d) ? Number(d.slice(0,4)) - p.birth_year : null;
   const applyAutos = () => {
     if(!isTx) return {};
@@ -1842,7 +1850,7 @@ function cbItemModal(key){
           ? `<div class="form"><div class="f"><label>Appointment · ${cbStageL(stage)} ${e.side} · date and time <span class="muted small">(time optional)</span></label>${cbDTField('id="cbAt"', f && f.appt ? f.appt + (f.apTime ? 'T' + f.apTime : '') : (f ? (f.on < todayISO() ? todayISO() : f.on) : ''), 'Appointment date', f ? `min="${esc(e.data.surgery_date)}"` : '')}<span class="hint">One appointment for the whole ${cbStageL(stage)} visit of ${e.side} (all its cards). The planned day and window do not change.</span></div></div>`
           : `<div class="form"><div class="f"><label>${isTx?'Surgery':'Appointment'} · date and time <span class="muted small">(time optional)</span></label>${cbDTField('id="cbAt"', it.at, isTx?'Surgery date':'Appointment date')}</div></div>`) + '</div><div id="cbAtMsg"></div>' : ''}
       ${state==='done' ? `<div class="cbdate"><div class="form"><div class="f" data-ff="__date"><label for="cbDate">${esc(dLabel)} <b>*</b></label><input type="date" id="cbDate" value="${esc(dateV)}" max="${todayISO()}"><span class="err"></span></div><div id="cbDMsg" class="small" style="align-self:end"></div></div>
-          ${isTx ? '' : `<span class="hint">One date for all ${phase==='pre'?'pre-op measurements':cbStageL(stage)+' measurements'} of ${e.side} — the registry's ${phase==='pre'?'“Assessment date”':'“Visit date”'}, as the Analyzer reads it.${sharedN?` Shared with ${sharedN} other card(s).`:''}</span>`}</div>
+          ${isTx ? '' : `<span class="hint">One date for all ${phase==='pre'?'pre-op measurements':cbStageL(stage)+' measurements'} of ${e.side} — the registry's ${phase==='pre'?'“Assessment date”':'“Visit date”'}, as the Analyzer reads it.${sharedN?` Shared with ${sharedN} other card(s).`:''}${dateFromMate && state==='done' ? ` <b>Same date as ${mate.side}</b> (already recorded); change it if this eye was seen another day.`:''}</span>`}</div>
         ${isTx ? form : fields.length ? `<div class="form">${form}</div>` : `<p class="small muted">This card is done when a map is attached for ${e.side} at ${cbStageL(stage)}.</p>`}` : ''}
       ${state==='todo' && it.state!=='skip' ? `<p class="small muted">Not scheduled yet.</p>` : ''}
       ${state==='dna' ? `<p class="small muted">The patient did not come (or will not come) for the ${cbStageL(stage)} visit of ${e.side}: all cards of this visit. It leaves the to-do lists and counts as “did not attend” in Reports. Undo by choosing another status.</p>` : ''}
