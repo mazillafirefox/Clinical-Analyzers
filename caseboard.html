@@ -745,13 +745,17 @@ function toast(msg, bad=false){
   const t=$('#toast'); t.textContent=msg; t.className='toast'+(bad?' bad':''); t.hidden=false;
   clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.hidden=true, bad?7000:3500);
 }
+/* a dialog with unsaved changes sets modalGuard = () => true-to-close (the case board cards); Save closes with closeModal() */
+let modalGuard = null;
+function requestCloseModal(){ if(modalGuard && $('#modal').innerHTML && !modalGuard()) return false; closeModal(); return true; }
 function openModal(title, bodyHtml, {xl=false}={}){
+  modalGuard = null;
   $('#modal').innerHTML = `<div class="ov"><div class="md${xl?' xl':''}" role="dialog" aria-modal="true">
     <div class="mh"><h3>${esc(title)}</h3><button class="x" data-close aria-label="Close">×</button></div>
     <div class="mb">${bodyHtml}</div></div></div>`;
   return $('#modal .md');
 }
-const closeModal = () => { $('#modal').innerHTML=''; };
+const closeModal = () => { modalGuard = null; $('#modal').innerHTML=''; };
 function errText(e){
   const m = String((e && (e.message||e.error_description||e.msg)) || e || 'Unknown error');
   if(/attachments_no_dupe/.test(m)) return 'This exact file is already attached to this patient.';
@@ -1802,6 +1806,23 @@ function cbItemModal(key){
   const vaScope = `${e.id}|${phase}|${stage||''}`;
   fields.filter(f=>f.t==='va' && V[f.k]).forEach(f=>CB.vaOk.add(`${vaScope}|${f.k}|${vaNorm(V[f.k])}`));
   box.addEventListener('change', ev => { const i = ev.target; if(i.classList && i.classList.contains('va') && !$('#cbVaOv') && cbVaNeeds(vaScope, i)) cbVaAsk(vaScope, i); });
+  /* unsaved changes: typing, picking from a list, a date, or another tab (To do / Scheduled / Done / Did not attend) → Close asks first */
+  let dirty = false;
+  const markDirty = ev => { const t = ev.target; if(ev.isTrusted || (t && t.matches && t.matches('.rxc, .cbdt input, [data-f]'))) dirty = true; };
+  box.addEventListener('input', markDirty); box.addEventListener('change', markDirty);
+  box.addEventListener('click', ev => { if(ev.target.closest && ev.target.closest('[data-st]:not(.on)')) dirty = true; }, true);
+  modalGuard = () => !dirty || confirm('Close without saving?\nThe values you entered or changed on this card will be lost.');
+  /* Tab from the last field goes to Save (not to the file buttons or Remove card); Shift+Tab from Save comes back */
+  box.addEventListener('keydown', ev => {
+    if(ev.key!=='Tab' || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+    const ok = $('#cbOk', box); if(!ok) return;
+    const sec = box.querySelector('.cbfsec, .acts');
+    const fl = [...box.querySelectorAll('input:not([type=hidden]):not([type=file]), select, textarea')]
+      .filter(x=>!x.disabled && x.offsetParent!==null && !x.closest('.cbseg') && (!sec || (x.compareDocumentPosition(sec) & Node.DOCUMENT_POSITION_FOLLOWING)));
+    if(!fl.length) return;
+    if(!ev.shiftKey && ev.target===fl[fl.length-1]){ ev.preventDefault(); if(window.cbRxClose) cbRxClose(); ok.focus(); }
+    else if(ev.shiftKey && ev.target===ok){ ev.preventDefault(); fl[fl.length-1].focus(); }
+  });
   const sts = [['todo','To do'],['sched','Scheduled'],['done','Done']].concat(phase==='post' ? [['dna','Did not attend']] : []);
   let dateCheck = () => '';
   const draw = () => {
@@ -7039,7 +7060,7 @@ function afterRender(page){
 
 document.addEventListener('click', async ev => {
   const t = ev.target;
-  if(t.closest('[data-close]')){ closeModal(); return; }
+  if(t.closest('[data-close]')){ if(!requestCloseModal()) ev.preventDefault(); return; }
   const pick = t.closest('[data-pick]');
   if(pick){ const id=pick.dataset.pick; pick.checked ? S.sel.add(id) : S.sel.delete(id); render(); return; }
   const view = t.closest('[data-view]'); if(view){ openViewer([view.dataset.view]); return; }
@@ -7173,7 +7194,7 @@ document.addEventListener('click', async ev => {
   }catch(e){ toast(errText(e), true); }
 });
 document.addEventListener('keydown', e => {
-  if(e.key==='Escape'){ if($('#viewer').innerHTML) closeViewer(); else closeModal(); }
+  if(e.key==='Escape'){ if($('#viewer').innerHTML) closeViewer(); else requestCloseModal(); }
   if(e.key==='Enter' && e.target && e.target.id==='lPass'){ const b=$('[data-act="signin"],[data-act="signup"]'); b && b.click(); }
 });
 

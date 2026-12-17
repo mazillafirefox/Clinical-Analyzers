@@ -619,13 +619,17 @@ function toast(msg, bad=false){
   const t=$('#toast'); t.textContent=msg; t.className='toast'+(bad?' bad':''); t.hidden=false;
   clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.hidden=true, bad?7000:3500);
 }
+/* a dialog with unsaved changes sets modalGuard = () => true-to-close (the case board cards); Save closes with closeModal() */
+let modalGuard = null;
+function requestCloseModal(){ if(modalGuard && $('#modal').innerHTML && !modalGuard()) return false; closeModal(); return true; }
 function openModal(title, bodyHtml, {xl=false}={}){
+  modalGuard = null;
   $('#modal').innerHTML = `<div class="ov"><div class="md${xl?' xl':''}" role="dialog" aria-modal="true">
     <div class="mh"><h3>${esc(title)}</h3><button class="x" data-close aria-label="Close">×</button></div>
     <div class="mb">${bodyHtml}</div></div></div>`;
   return $('#modal .md');
 }
-const closeModal = () => { $('#modal').innerHTML=''; };
+const closeModal = () => { modalGuard = null; $('#modal').innerHTML=''; };
 function errText(e){
   const m = String((e && (e.message||e.error_description||e.msg)) || e || 'Unknown error');
   if(/attachments_no_dupe/.test(m)) return 'This exact file is already attached to this patient.';
@@ -5937,7 +5941,7 @@ function afterRender(page){
 
 document.addEventListener('click', async ev => {
   const t = ev.target;
-  if(t.closest('[data-close]')){ closeModal(); return; }
+  if(t.closest('[data-close]')){ if(!requestCloseModal()) ev.preventDefault(); return; }
   const pick = t.closest('[data-pick]');
   if(pick){ const id=pick.dataset.pick; pick.checked ? S.sel.add(id) : S.sel.delete(id); render(); return; }
   const view = t.closest('[data-view]'); if(view){ openViewer([view.dataset.view]); return; }
@@ -6071,7 +6075,7 @@ document.addEventListener('click', async ev => {
   }catch(e){ toast(errText(e), true); }
 });
 document.addEventListener('keydown', e => {
-  if(e.key==='Escape'){ if($('#viewer').innerHTML) closeViewer(); else closeModal(); }
+  if(e.key==='Escape'){ if($('#viewer').innerHTML) closeViewer(); else requestCloseModal(); }
   if(e.key==='Enter' && e.target && e.target.id==='lPass'){ const b=$('[data-act="signin"],[data-act="signup"]'); b && b.click(); }
 });
 
