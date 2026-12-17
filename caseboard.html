@@ -63,7 +63,7 @@ h3{font-size:14px;margin:0 0 8px}
 .btn.dang{color:var(--bad);border-color:#F2C6C1}
 .btn.sm{padding:4px 9px;font-size:12.5px}
 .btn:disabled{opacity:.45;cursor:not-allowed}
-input[type=text],input[type=email],input[type=password],input[type=number],input[type=date],input[type=search],select,textarea{
+input[type=text],input[type=email],input[type=password],input[type=number],input[type=date],input[type=time],input[type=search],select,textarea{
   border:1px solid #CFD1D4;border-radius:7px;padding:7px 9px;background:#fff;min-width:0}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--red);box-shadow:0 0 0 3px rgba(196,38,46,.14)}
 textarea{min-height:64px;resize:vertical;width:100%}
@@ -76,8 +76,8 @@ label.chk{display:inline-flex;align-items:center;gap:7px;cursor:pointer}
 /* ---------- tables ---------- */
 .tw{overflow:auto;border:1px solid var(--rule);border-radius:10px;background:#fff}
 /* Safari (iPhone / iPad): date fields keep their own width unless told otherwise; e-mails and numbers are not links */
-input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;min-height:34px;line-height:1.2}
-input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
+input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;min-height:34px;line-height:1.2;font:inherit;color:inherit}
+input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and-time-value{text-align:left;margin:0}
 a[x-apple-data-detectors]{color:inherit!important;text-decoration:none!important;pointer-events:none!important;cursor:default}
 table.fu td.vc{width:150px} table.fu td.vc input[type=date]{min-width:136px;padding-right:6px;font-size:13px}
 /* touch screens: tables scroll sideways instead of squeezing their columns; the first column stays in view; a shadow shows there is more */
@@ -123,6 +123,7 @@ td.appt{white-space:nowrap} td.appt .ad{font-weight:600} td.appt .dchip{margin-l
 .cb input.rxc{flex:1;min-width:0;padding-right:26px;text-align:right;font-variant-numeric:tabular-nums}
 .cbpop [data-v].zero{border-top:1px dashed var(--rule);border-bottom:1px dashed var(--rule)}
 table.rx td .cb{min-width:84px}
+.apdt{display:flex;gap:8px;flex-wrap:wrap}.apdt input[type=date]{width:212px}.apdt input[type=time]{width:150px}
 .zsend{margin-top:14px;padding:12px 14px;border:1px solid var(--rule);border-radius:10px;background:var(--paper)}
 .banner.info{background:#F1F5FB;border-color:#D5E1F2}
 .banner.ok{background:var(--ok-lt);border-color:#C5E3CF}
@@ -912,7 +913,7 @@ function followUps(eye, today=todayISO()){
   if(!isoOk(sd)) return [];
   if((eye.data.include_flag||'Include')==='Exclude') return [];
   const since = daysBetween(sd, today);
-  const AP = eye.data.appts || {};
+  const AP = eye.data.appts || {}, APT = ((eye.data.plan||{}).appt_time) || {};
   return VISITS.map(V=>{
     const v = visitOf(eye.id, V.k);
     const [lo,hi] = visitWindow(V.k);
@@ -930,7 +931,7 @@ function followUps(eye, today=todayISO()){
     else status='later';
     const aDay = appt ? daysBetween(sd, appt) : null;
     return {k:V.k, en:V.en, lo, hi, on:addDays(sd,V.days), from:addDays(sd,lo), to:addDays(sd,hi), status, visit:v,
-            appt, apOut: appt ? (aDay<lo || aDay>hi) : false, when: appt || addDays(sd,V.days)};
+            appt, apTime: appt && /^\d\d:\d\d$/.test(APT[V.k]||'') ? APT[V.k] : '', apOut: appt ? (aDay<lo || aDay>hi) : false, when: appt || addDays(sd,V.days)};
   });
 }
 /* "in 3 days" / "Today" / "2 days ago" chip for a planned visit date */
@@ -1253,7 +1254,7 @@ function eyeCard(p, side){
         <td>${isEditor()?`<button class="btn sm" data-act="dnaundo" data-id="${v.id}" title="Remove the did-not-attend mark">Undo</button>`:''}</td></tr>`;
       return `<tr class="${f.status==='overdue'?'od':f.status==='due'?'du':''}" data-fu="${f.k}"><td>${f.en}</td><td>${v?dmy(vd.date)
         : f.status==='overdue' ? `<span class="b bad">⚠ Overdue</span><br><span class="small odt">Not recorded · window ended ${dmy(f.to)} (${late} day${late>1?'s':''} ago)</span>${f.appt?`<br><span class="small">Appointment was ${dmy(f.appt)}</span>`:''}`
-        : `${STATUS_BADGE[f.status]}<br><span class="muted small">${dm(f.from)}–${dm(f.to)}</span>${f.appt?`<br><span class="small apl">Appt <b>${dmy(f.appt)}</b></span>${apOutBadge(f)}`:''}`}</td>
+        : `${STATUS_BADGE[f.status]}<br><span class="muted small">${dm(f.from)}–${dm(f.to)}</span>${f.appt?`<br><span class="small apl">Appt <b>${dmy(f.appt)}${f.apTime?' '+f.apTime:''}</b></span>${apOutBadge(f)}`:''}`}</td>
         <td class="num">${v?f2(seqOf(vd.S,vd.C)):''}</td><td class="mono small">${v?refrText(vd.S,vd.C,vd.A):''}</td>
         <td>${v?esc(vd.udva||'–'):''}</td><td>${v?esc(vd.cdva||'–'):''}</td><td>${filesBtn(f.k)}</td>
         <td class="nowrap">${isEditor()?`<a class="btn sm${f.status==='overdue'||f.status==='due'?' pri':''}" href="#/visit/${e.id}/${f.k}">${v?'Edit':'Add'}</a>${fuBtns(e, f)}`:''}</td></tr>`; })
@@ -1371,9 +1372,9 @@ const cbPhaseDone = (c, ph) => { const a = c.items.filter(i=>i.phase===ph); retu
 const cbEyes = c => c.eyes.map(e=>e.side).join(' + ');
 /* date + time as two fields: the date is the same date field as every other card; the time is optional.
    The combined value (YYYY-MM-DD or YYYY-MM-DDTHH:MM) sits in a hidden input that the code reads. */
-function cbDTField(attrs, v, label){
+function cbDTField(attrs, v, label, dateAttrs=''){
   v = v || ''; const d = v.slice(0,10), t = v.length > 10 ? v.slice(11,16) : '';
-  return `<span class="cbdt"><input type="date" data-dtd value="${esc(d)}" aria-label="${esc(label||'Date')}"><input type="time" data-dtt step="300" value="${esc(t)}" aria-label="Time (optional)" title="Time (optional)"><input type="hidden" ${attrs} value="${esc(v)}"></span>`;
+  return `<span class="cbdt"><input type="date" data-dtd value="${esc(d)}" aria-label="${esc(label||'Date')}" ${dateAttrs}><input type="time" data-dtt step="300" value="${esc(t)}" aria-label="Time (optional)" title="Time (optional)"><input type="hidden" ${attrs} value="${esc(v)}"></span>`;
 }
 function cbDTWire(scope){
   scope.querySelectorAll('.cbdt').forEach(w=>{ if(w._dt) return; w._dt = 1;
@@ -1838,7 +1839,7 @@ function cbItemModal(key){
       ${it.state==='skip' ? `<div class="banner warn">${phase==='pre' ? `Operated without this pre-op measurement recorded.` : `The ${cbStageL(stage)} visit is recorded (${dmy(it.date)}) without this measurement.`} Record it below if it was done.</div>` : ''}
       ${isEditor() ? `<div class="cbseg" style="margin:4px 0 12px">${sts.map(([k,l])=>`<button data-st="${k}" class="${state===k?'on':''}">${l}</button>`).join('')}</div>` : ''}
       ${state==='sched' ? '<div class="cbdate">' + (phase==='post'
-          ? `<div class="form"><div class="f"><label for="cbAt">Appointment date · ${cbStageL(stage)} ${e.side}</label><input type="date" id="cbAt" value="${esc(f && f.appt || (f ? (f.on < todayISO() ? todayISO() : f.on) : ''))}" ${f?`min="${esc(e.data.surgery_date)}"`:''}><span class="hint">One appointment for the whole ${cbStageL(stage)} visit of ${e.side} (all its cards). The planned day and window do not change.</span></div></div>`
+          ? `<div class="form"><div class="f"><label>Appointment · ${cbStageL(stage)} ${e.side} · date and time <span class="muted small">(time optional)</span></label>${cbDTField('id="cbAt"', f && f.appt ? f.appt + (f.apTime ? 'T' + f.apTime : '') : (f ? (f.on < todayISO() ? todayISO() : f.on) : ''), 'Appointment date', f ? `min="${esc(e.data.surgery_date)}"` : '')}<span class="hint">One appointment for the whole ${cbStageL(stage)} visit of ${e.side} (all its cards). The planned day and window do not change.</span></div></div>`
           : `<div class="form"><div class="f"><label>${isTx?'Surgery':'Appointment'} · date and time <span class="muted small">(time optional)</span></label>${cbDTField('id="cbAt"', it.at, isTx?'Surgery date':'Appointment date')}</div></div>`) + '</div><div id="cbAtMsg"></div>' : ''}
       ${state==='done' ? `<div class="cbdate"><div class="form"><div class="f" data-ff="__date"><label for="cbDate">${esc(dLabel)} <b>*</b></label><input type="date" id="cbDate" value="${esc(dateV)}" max="${todayISO()}"><span class="err"></span></div><div id="cbDMsg" class="small" style="align-self:end"></div></div>
           ${isTx ? '' : `<span class="hint">One date for all ${phase==='pre'?'pre-op measurements':cbStageL(stage)+' measurements'} of ${e.side} — the registry's ${phase==='pre'?'“Assessment date”':'“Visit date”'}, as the Analyzer reads it.${sharedN?` Shared with ${sharedN} other card(s).`:''}</span>`}</div>
@@ -1869,7 +1870,7 @@ function cbItemModal(key){
     cbDTWire(box);
     const at = $('#cbAt', box);
     if(at){ const chk = () => { const v = at.value, msg = $('#cbAtMsg', box); msg.innerHTML = ''; if(!v) return;
-        if(phase==='post' && f){ const n = daysBetween(e.data.surgery_date, v);
+        if(phase==='post' && f){ const n = daysBetween(e.data.surgery_date, v.slice(0,10));
           msg.innerHTML = n < f.lo || n > f.hi ? `<div class="banner warn">⚠ Day ${n}: outside the window (${dmy(f.from)} – ${dmy(f.to)}). You can still save it, but this visit will not count in the Outcomes Analyzer.</div>` : `<div class="banner ok">Day ${n}: in the window.</div>`; }
         const sp = cbPlan(e).surgery_at;
         if(phase==='pre' && (e.data.surgery_date || sp) && v.slice(0,10) > (e.data.surgery_date || sp.slice(0,10))) msg.innerHTML = `<div class="banner warn">⚠ After the surgery date.</div>`;
@@ -1910,7 +1911,7 @@ function cbItemModal(key){
     const was = it.state;
     if(state==='sched'){
       const v = $('#cbAt', box).value; if(!v) return $('#cbAtMsg', box).innerHTML = '<div class="banner bad">Choose a date.</div>';
-      if(phase==='post'){ if(!f_ok()) return; await saveAppt(e, stage, v); closeModal(); render(); return; }
+      if(phase==='post'){ if(!f_ok()) return; await saveAppt(e, stage, v.slice(0,10), v.length > 10 ? v.slice(11,16) : ''); closeModal(); render(); return; }
       await cbPatchPlan(e, P=>{ if(isTx) P.surgery_at = v; else P.at[type] = v; return P; });
     } else if(state==='done'){
       Object.assign(V, cbRead(box)); dateV = $('#cbDate', box).value;
@@ -2149,7 +2150,7 @@ function viewSchedule(){
       if(it.phase!=='post' && it.state==='sched') rows.push({d:it.at, k:'Booked', p, e, it});
       if(it.phase==='post' && it.f){ const f = it.f;
         if(f.status==='overdue'){ rows.push({miss:true, d:f.appt || f.to, p, e, it}); continue; }
-        const d = f.appt || (f.on < todayISO() ? todayISO() : f.on), k = f.appt ? 'Booked' : f.status==='due' ? 'Due now' : 'Planned';
+        const d = f.appt ? f.appt + (f.apTime ? 'T' + f.apTime : '') : (f.on < todayISO() ? todayISO() : f.on), k = f.appt ? 'Booked' : f.status==='due' ? 'Due now' : 'Planned';
         if(d >= todayISO() && d <= end) rows.push({d, k, p, e, it}); }
     }
   }
@@ -2251,7 +2252,7 @@ function viewFollowup(){
     ${shown.length?`<div class="tw"><table><thead><tr><th>Status</th><th>Patient</th><th>Eye</th><th>Procedure</th><th>Surgery</th><th>Next visit</th><th title="Planned date; the grey line is the window in which the visit still counts in the Outcomes Analyzer (planned day ±25%, at least ±2 days)">Appointment</th><th></th></tr></thead><tbody>
     ${shown.map(({p,e,f})=>`<tr><td>${STATUS_BADGE[f.status]}</td><td class="mono"><a href="#/patient/${p.id}">${esc(p.patient_code)}</a></td><td>${esc(e.data.side)}</td>
       <td>${esc(e.data.procedure||'')}</td><td>${dmy(e.data.surgery_date)}</td><td><b>${f.en}</b></td><td class="appt">${f.appt
-        ? `<span class="ad">${dmy(f.appt)}</span> ${daysChip(f.appt)}${apOutBadge(f)}<div class="win">booked · planned ${dmy(f.on)} · window ${dmy(f.from)} – ${dmy(f.to)}</div>`
+        ? `<span class="ad">${dmy(f.appt)}${f.apTime?' · '+f.apTime:''}</span> ${daysChip(f.appt)}${apOutBadge(f)}<div class="win">booked · planned ${dmy(f.on)} · window ${dmy(f.from)} – ${dmy(f.to)}</div>`
         : `<span class="ad">${dmy(f.on)}</span> ${daysChip(f.on)}<div class="win">window ${dmy(f.from)} – ${dmy(f.to)}</div>`}</td>
       <td class="nowrap">${isEditor()?`<a class="btn sm" href="#/visit/${e.id}/${f.k}">Record</a>${fuBtns(e, f)}`:''}</td></tr>`).join('')}</tbody></table></div>`
     :`<div class="card empty">Nothing in this list.</div>`}`;
@@ -5135,7 +5136,7 @@ function apptModal(e, V){
   const f = followUps(e).find(x=>x.k===V.k); if(!f) return toast('Enter the surgery date of this eye first.', true);
   const m = openModal(`Appointment · ${e.record_id} · ${V.en}`, `
     <p class="small">Planned <b>${dmy(f.on)}</b> (day ${V.days} after surgery). The visit counts in the Outcomes Analyzer from <b>${dmy(f.from)}</b> to <b>${dmy(f.to)}</b> (day ${f.lo}–${f.hi}).</p>
-    <div class="form" style="grid-template-columns:1fr"><div class="f"><label for="apD">Appointment date</label><input type="date" id="apD" value="${esc(f.appt||'')}" min="${esc(e.data.surgery_date)}"></div></div>
+    <div class="form" style="grid-template-columns:1fr"><div class="f"><label for="apD">Appointment date and time <span class="muted small">(time optional)</span></label><div class="apdt"><input type="date" id="apD" value="${esc(f.appt||'')}" min="${esc(e.data.surgery_date)}"><input type="time" id="apT" step="300" value="${esc(f.apTime||'')}" aria-label="Time (optional)"></div></div></div>
     <div id="apMsg"></div>
     <p class="hint small">The planned day and the window do not change. Record the visit with the date the patient actually came.</p>
     <div class="actions"><button class="btn" data-close>Cancel</button>${f.appt?' <button class="btn dang" id="apClr">Remove appointment</button>':''} <button class="btn pri" id="apOk">Save</button></div>`);
@@ -5152,19 +5153,25 @@ function apptModal(e, V){
     if(date && !isoOk(date)) return msg.innerHTML = '<div class="banner bad">Choose a date.</div>';
     if(date && daysBetween(e.data.surgery_date, date) < 0) return;
     btn.disabled = true;
-    try{ await saveAppt(e, V.k, date); closeModal();
-      toast(date ? `${e.record_id} · ${V.en}: appointment ${dmy(date)}` : `${e.record_id} · ${V.en}: appointment removed`); render(); }
+    const tm = date ? ($('#apT', m).value || '') : '';
+    try{ await saveAppt(e, V.k, date, tm); closeModal();
+      toast(date ? `${e.record_id} · ${V.en}: appointment ${dmy(date)}${tm?' '+tm:''}` : `${e.record_id} · ${V.en}: appointment removed`); render(); }
     catch(err){ btn.disabled = false; toast(errText(err), true); }
   };
   $('#apOk', m).onclick = ev => go(inp.value, ev.currentTarget);
   const c = $('#apClr', m); if(c) c.onclick = ev => go(null, ev.currentTarget);
 }
-async function saveAppt(e, k, date){
+async function saveAppt(e, k, date, time){
   const r0 = await S.sb.from('eyes').select('data').eq('id', e.id).single();       /* the saved row, not the screen copy */
   if(r0.error) throw r0.error;
-  const data = {...(r0.data.data||{})}, ap = {...(data.appts||{})};
+  const data = {...(r0.data.data||{})}, ap = {...(data.appts||{})}, was = ap[k];
   if(date) ap[k] = date; else delete ap[k];
   if(Object.keys(ap).length) data.appts = ap; else delete data.appts;
+  /* optional time of the appointment (case board Schedule): plan.appt_time = {w1:'13:30'} */
+  const plan = {...(data.plan||{})}, at = {...(plan.appt_time||{})};
+  if(!date) delete at[k]; else if(time) at[k] = time; else if(time==='' || was!==date) delete at[k];
+  if(Object.keys(at).length) plan.appt_time = at; else delete plan.appt_time;
+  if(Object.keys(plan).length) data.plan = plan; else delete data.plan;
   const r = await S.sb.from('eyes').update({data}).eq('id', e.id);
   if(r.error) throw r.error;
   await reloadPatient(e.patient_id);
