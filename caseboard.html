@@ -968,6 +968,7 @@ async function render(){
   if(!S.user) return renderLogin();
   if(!S.profile) return renderPending();
   const [a,b,c] = route();
+  if(a!=='followup') fuFilter = 'action';              /* Follow-up: another tab is kept only while you stay on the page */
   if(a!=='eye' && a!=='visit' && formState.key){ formState = {vals:null, errs:{}, key:'', auto:{}}; }   /* left the form (Cancel, a tab, Back): nothing typed is kept */
   let body='';
   try{
