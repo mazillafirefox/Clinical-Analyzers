@@ -462,8 +462,11 @@ tr.catrow{cursor:pointer}
 tr.catrow:hover td{background:#FAF5F5}
 tr.catrow.off td{color:#8A8A8A}
 /* ================= case board (patient page) ================= */
-.cbbar{display:flex;align-items:flex-start;gap:14px;margin-bottom:12px;flex-wrap:wrap}
+.cbbar{display:block;margin-bottom:12px}
+.cbtop{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .cbbar .sp{flex:1}
+.cbbar .ph{margin-top:8px}
+.cbbar .kv dd{overflow-wrap:anywhere}
 .cbquick{display:flex;gap:10px;align-items:stretch;flex-wrap:wrap;background:#fff;border:1px solid var(--rule);border-radius:10px;padding:10px 12px;margin-bottom:14px}
 .cbqset{border:1px solid var(--rule);border-left:4px solid var(--c,#999);border-radius:7px;padding:5px 10px;background:#fff;cursor:pointer;text-align:left;min-width:150px;max-width:280px;font:inherit}
 .cbqset b{display:block;font-size:13.5px} .cbqset span{font-size:11px;color:var(--muted);line-height:1.25;display:block}
@@ -1423,17 +1426,17 @@ function viewPatient(pid){
   const site = siteById(p.site_id), cs = cbCases(p), act = cs.find(c=>cbStatus(c)==='active');
   const cons = {given:'Given', pending:'Pending', withdrawn:'Withdrawn'}[p.consent_status];
   const free = ['OD','OS'].filter(s=>!eyeOf(p.id, s));
-  return `<div class="cbbar"><div><a href="#/patients" class="small">← Patients</a>
+  /* one layout for every patient: links and buttons on the top row, the patient details under them (long hospital names wrap there) */
+  return `<div class="cbbar"><div class="cbtop"><a href="#/patients" class="small">← Patients</a><span class="sp"></span>
+    <div class="toolbar"><a class="small" href="#/protocols" title="What a new case of each treatment contains">Protocols</a><span class="small muted">Layout</span><div class="cbseg">${[['board','Board'],['compact','Compact'],['status','By status']].map(([k,l])=>`<button data-cblay="${k}" class="${CB.layout===k?'on':''}">${l}</button>`).join('')}</div>
+      <button class="btn" data-act="printpatient" title="Print or save as PDF: this patient, both eyes">Print report</button>
+      <a class="btn" href="#/patientc/${p.id}" title="The registry's classic patient page (eye tables, all files)">Classic page</a>
+      ${isEditor()?`<button class="btn" data-act="editpatient" data-id="${p.id}">Edit patient</button>`:''}</div></div>
       <div class="ph" style="margin-top:6px"><div class="code">${esc(p.patient_code)}</div>
       <dl class="kv"><dt>Hospital</dt><dd>${esc(site?site.code+' · '+site.name:'')}</dd>
         <dt>Sex / born</dt><dd>${esc(p.sex||'–')} · ${p.birth_year||'–'}</dd>
         <dt>Consent</dt><dd>${cons}${p.consent_date?' · '+dmy(p.consent_date):''}</dd>
         <dt>HN</dt><dd id="hnCell">${isHospitalAcct() ? hnCell(p) : S.hn.get(p.id)===undefined ? '<span class="muted">Not recorded</span>' : hnCell(p)+' <span class="muted small">(hidden from admin accounts)</span>'}</dd></dl></div></div>
-    <span class="sp"></span>
-    <div class="toolbar"><a class="small" href="#/protocols" title="What a new case of each treatment contains">Protocols</a><span class="small muted">Layout</span><div class="cbseg">${[['board','Board'],['compact','Compact'],['status','By status']].map(([k,l])=>`<button data-cblay="${k}" class="${CB.layout===k?'on':''}">${l}</button>`).join('')}</div>
-      <button class="btn" data-act="printpatient" title="Print or save as PDF: this patient, both eyes">Print report</button>
-      <a class="btn" href="#/patientc/${p.id}" title="The registry's classic patient page (eye tables, all files)">Classic page</a>
-      ${isEditor()?`<button class="btn" data-act="editpatient" data-id="${p.id}">Edit patient</button>`:''}</div></div>
     ${isEditor() ? `<div class="cbquick"><span class="cbqlbl">New case</span>
       ${['CLEAR','Z-LASIK','PRK'].map(k=>`<button class="cbqset" style="--c:${CB_PROC_C[k]}" data-cb="newcase" data-proc="${k}" ${free.length?'':'disabled title="Both eyes already have a record"'}><b>${k} case</b><span>${cbProto(k).pre.map(t=>CB_PRE[t].s).join(', ')}</span></button>`).join('')}
       <span class="cbqsep"></span><span class="cbqlbl">${free.length ? `Free: ${free.join(' + ')}` : 'Both eyes have a record'}</span>
