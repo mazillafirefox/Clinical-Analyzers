@@ -1604,6 +1604,9 @@ const EYE_SECTIONS = [
     {k:'pre_A', l:'Axis (°)', t:'int', min:0, max:180},
     {k:'pre_udva', l:'UDVA', t:'va', req:1},
     {k:'pre_cdva', l:'CDVA', t:'va', req:1},
+    {k:'pre_phva', l:'Pin-hole VA', t:'va'},
+    {k:'pre_ou_udva', l:'Binocular UDVA (OU)', t:'va'},
+    {k:'pre_ou_cdva', l:'Binocular CDVA (OU)', t:'va'},
     {k:'pre_cyc_S', step:0.25, l:'Cycloplegic sphere (D)', ...R, min:-20, max:20},
     {k:'pre_cyc_C', step:0.25, l:'Cycloplegic cylinder (D)', ...R, min:-20, max:20},
     {k:'pre_cyc_A', l:'Cycloplegic axis (°)', t:'int', min:0, max:180},
@@ -1987,6 +1990,8 @@ function viewEyeForm(pid, side){
           <tr><th scope="row">Cycloplegic</th>${cell('pre_cyc_S')}${cell('pre_cyc_C')}${cell('pre_cyc_A')}${out('c_cycSE', d.cycSE)}<td class="gap"></td>${cell('pre_cyc_udva')}${cell('pre_cyc_cdva')}</tr>
           <tr><th scope="row">Auto-refraction</th>${cell('pre_ar_S')}${cell('pre_ar_C')}${cell('pre_ar_A')}${out('c_arSE', d.arSE)}<td class="gap"></td><td colspan="2" class="small muted" id="c_arD">${diffText(d.arSE, d.preSE, 'manifest')}</td></tr></tbody></table></div>
       <div class="hint small" id="c_cycD">${diffText(d.cycSE, d.preSE, 'manifest', 'Cycloplegic ')}</div>
+      <h3 class="sub">Other visual acuity <span class="muted small">(optional · as at the follow-up visits)</span></h3>
+      <div class="form">${['pre_phva','pre_ou_udva','pre_ou_cdva'].map(k=>fieldHtml(fld(k), V[k], E[k])).join('')}</div>
       <h3 class="sub">Keratometry & pachymetry</h3>
       <div class="kp"><div class="tw"><table class="rx kt">
         <thead><tr><th></th><th>Power <span class="u">D</span></th><th>Axis <span class="u">°</span></th></tr></thead>
@@ -2271,7 +2276,7 @@ function viewVisitForm(eid, focus){
       <div class="small muted">${isoOk(sd)?`${dm(addDays(sd,lo))}–${dm(addDays(sd,hi))}`:''}</div>${st?STATUS_BADGE[st.status]:''}</th>`; }).join('');
   const dash = v => v===undefined||v===null||v==='' ? '–' : v;
   const pre = {date:d.pre_date?dmy(d.pre_date):'–', days:'', S:f2(d.pre_S), C:f2(d.pre_C), A:d.pre_A??'–', SEQ:f2(seqOf(d.pre_S,d.pre_C)), udva:d.pre_udva||'–', cdva:d.pre_cdva||'–',
-    phva:'–', ou_udva:'–', ou_cdva:'–', ar_S:d.pre_ar_S===undefined?'–':f2(d.pre_ar_S), ar_C:d.pre_ar_C===undefined?'–':f2(d.pre_ar_C), ar_A:dash(d.pre_ar_A),
+    phva:dash(d.pre_phva), ou_udva:dash(d.pre_ou_udva), ou_cdva:dash(d.pre_ou_cdva), ar_S:d.pre_ar_S===undefined?'–':f2(d.pre_ar_S), ar_C:d.pre_ar_C===undefined?'–':f2(d.pre_ar_C), ar_A:dash(d.pre_ar_A),
     arSEQ:d.pre_ar_S===undefined?'–':f2(seqOf(d.pre_ar_S,d.pre_ar_C)), q8:dash(d.pre_q8), hoa_rms:dash(d.pre_hoa_rms), iop:dash(d.pre_iop), iop_m:dash(d.pre_iop_m), cx:'', comments:''};
   /* binocular VA is one reading for both eyes: show the other eye's value as a hint */
   const other = S.eyes.find(x=>x.patient_id===e.patient_id && x.id!==e.id);
@@ -2634,7 +2639,7 @@ document.addEventListener('input', ev => {
    ===================================================================== */
 const EXPORT_KEYS = ['record_id','patient_id','side','procedure','gender','age_years','surgery_date',
   'surgeon_id','site','device_serial','nomogram_version','study_eye_flag','include_flag','exclude_reason',
-  'pre_date','pre_S','pre_C','pre_A','pre_udva','pre_cdva','pre_k1','pre_k2','pre_km','pre_k1_axis',
+  'pre_date','pre_S','pre_C','pre_A','pre_udva','pre_cdva','pre_phva','pre_ou_udva','pre_ou_cdva','pre_k1','pre_k2','pre_km','pre_k1_axis',
   'pre_q8','pre_hoa_rms','pre_pachy_thin','pre_comments',
   'tx_S','tx_C','tx_A','tx_target_se','tx_target_C','tx_target_A','tx_adjustment','tx_adjustment_C','tx_optical_zone','tx_energy',
   'tx_spot_spacing','tx_line_spacing','tx_suction_ring','tx_suction_time','tx_treatment_time',
