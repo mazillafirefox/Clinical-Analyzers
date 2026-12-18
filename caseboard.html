@@ -596,6 +596,8 @@ tr.catrow.off td{color:#8A8A8A}
 .cbdt .dtx{flex:none;width:212px}
 .cbdt input[type=time]{flex:none;width:150px}
 .cbdate .dtx{width:212px}
+.cbchk{display:flex;gap:8px;align-items:center;margin-top:8px;font-size:14px;cursor:pointer}
+.cbchk input{width:16px;height:16px}
 </style>
 </head>
 <body>
@@ -839,6 +841,19 @@ function toast(msg, bad=false){
 
 /* a dialog with unsaved changes sets modalGuard = () => true-to-close (the case board cards); Save closes with closeModal() */
 let modalGuard = null;
+/* Tab / Shift+Tab inside an open dialog go round its own fields and buttons, never out to the page or the browser */
+document.addEventListener('keydown', ev => {
+  if(ev.key!=='Tab' || ev.defaultPrevented || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+  const md = document.querySelector('#modal .md'); if(!md || document.querySelector('#viewer') && document.querySelector('#viewer').innerHTML) return;
+  const f = [...md.querySelectorAll('input, select, textarea, button, a[href], [tabindex]')]
+    .filter(x=>!x.disabled && x.tabIndex >= 0 && x.type!=='hidden' && !x.classList.contains('dtx-h') && x.offsetParent!==null);
+  if(!f.length) return;
+  const body = f.filter(x=>!x.closest('.mh'));                 /* back round to the first input field (not the × or the status tabs) */
+  const first = body.find(x=>/^(INPUT|SELECT|TEXTAREA)$/.test(x.tagName)) || body[0] || f[0], last = f[f.length-1], a = document.activeElement;
+  if(!md.contains(a)){ ev.preventDefault(); (ev.shiftKey ? last : first).focus(); return; }
+  if(!ev.shiftKey && a===last){ ev.preventDefault(); first.focus(); }
+  else if(ev.shiftKey && (a===first || a===f[0])){ ev.preventDefault(); last.focus(); }
+});
 function requestCloseModal(){ if(modalGuard && $('#modal').innerHTML && !modalGuard()) return false; closeModal(); return true; }
 function openModal(title, bodyHtml, {xl=false}={}){
   modalGuard = null;
@@ -1461,6 +1476,12 @@ function cbItems(e){
   return out;
 }
 const cbClosed = it => ['done','dna','skip'].includes(it.state);
+/* mark one eye's visit as did not attend (new row, or a row that holds only a date) */
+async function cbMarkDna(x, stage){
+  const v = visitOf(x.id, stage), data = {dna:true, marked:todayISO()};
+  const r = v ? await S.sb.from('visits').update({data}).eq('id', v.id) : await S.sb.from('visits').insert({eye_id:x.id, visit_code:stage, data});
+  if(r.error) throw r.error;
+}
 /* a card left empty counts as “not recorded at the visit” only once the visit is over:
    after the end of its window, and at least 3 days after the recorded visit date (entering the cards can take a few days) */
 function cbVisitOver(f, vdate){ const end = [f && f.to, isoOk(vdate) ? addDays(vdate, 3) : ''].filter(Boolean).sort().pop(); return !!end && todayISO() > end; }
@@ -1864,6 +1885,9 @@ function cbItemModal(key){
   const mateDate = !mate || isTx ? '' : phase==='post' ? (()=>{ const mv = visitOf(mate.id, stage); return mv && mv.data && !mv.data.dna && isoOk(mv.data.date) ? mv.data.date : ''; })()
     : (isoOk(mate.data.pre_date) ? mate.data.pre_date : '');
   let dateV = (phase==='post' ? (it.v && it.v.data && it.v.data.date) : e.data[dateKey]) || mateDate || (it.at && it.at.slice(0,10) <= todayISO() ? it.at.slice(0,10) : '') || todayISO();
+  /* did not attend: the other eye of the case can be marked at the same time when its visit has no values */
+  const mateDnaOk = () => !!mate && phase==='post' && (cbPlan(mate).post[stage]||[]).length > 0
+    && !(()=>{ const mv = visitOf(mate.id, stage); return mv && Object.keys(mv.data||{}).some(k=>!['date','dna','marked'].includes(k)); })();
   const dateFromMate = !(phase==='post' ? (it.v && it.v.data && it.v.data.date) : e.data[dateKey]) && !!mateDate;
   const ageAt = d => p.birth_year && isoOk(d) ? Number(d.slice(0,4)) - p.birth_year : null;
   const applyAutos = () => {
@@ -1985,7 +2009,8 @@ function cbItemModal(key){
           ${isTx ? '' : `<span class="hint">One date for all ${phase==='pre'?'pre-op measurements':cbStageL(stage)+' measurements'} of ${e.side} — the registry's ${phase==='pre'?'“Assessment date”':'“Visit date”'}, as the Analyzer reads it.${sharedN?` Shared with ${sharedN} other card(s).`:''}${dateFromMate && state==='done' ? ` <b>Same date as ${mate.side}</b> (already recorded); change it if this eye was seen another day.`:''}</span>`}</div>
         ${isTx ? form : fields.length ? `<div class="form">${form}</div>` : `<p class="small muted">This card is done when a map is attached for ${e.side} at ${cbStageL(stage)}.</p>`}` : ''}
       ${state==='todo' && it.state!=='skip' ? `<p class="small muted">Not scheduled yet.</p>` : ''}
-      ${state==='dna' ? `<p class="small muted">The patient did not come (or will not come) for the ${cbStageL(stage)} visit of ${e.side}: all cards of this visit. It leaves the to-do lists and counts as “did not attend” in Reports. Undo by choosing another status.</p>` : ''}
+      ${state==='dna' ? `<p class="small muted">The patient did not come (or will not come) for the ${cbStageL(stage)} visit of ${e.side}: all cards of this visit. It leaves the to-do lists and counts as “did not attend” in Reports. Undo by choosing another status.</p>
+        ${mateDnaOk() ? `<label class="cbchk"><input type="checkbox" id="cbDnaBoth" ${it.state==='dna'?'':'checked'}> ${mate.side} did not come either (mark the ${cbStageL(stage)} visit of both eyes)</label>` : ''}` : ''}
       ${(T && T.maps) || isTx || type==='exam' ? cbFilesHtml(p, e, phase==='pre'?'pre':isTx?'tx':stage, T && T.maps) : ''}
       <div id="cbMsg"></div>
       <div class="acts" style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap">${isEditor() && !isTx && !cbHas(src, T.keys) && !(T.filesOnly && cbMaps(e, stage).length) ? '<button class="btn dang" id="cbDel" style="margin-right:auto">Remove card</button>' : ''}${isEditor() && cbHas(src, fields.map(f=>f.k)) ? `<button class="btn dang" id="cbClr" style="margin-right:auto" title="Delete the values recorded on this card (for a wrong entry)">Clear values</button>` : ''}<button class="btn" data-close>Close</button>${isEditor()?'<button class="btn pri" id="cbOk">Save</button>':''}</div>`;
@@ -2070,7 +2095,8 @@ function cbItemModal(key){
     } else if(state==='dna'){
       const v = visitOf(e.id, stage);
       if(v && Object.keys(v.data||{}).some(k=>!['date','dna','marked'].includes(k))) return $('#cbMsg', box).innerHTML = '<div class="banner bad">This visit already has values. Remove them first, or keep the visit.</div>';
-      if(!v){ const r = await S.sb.from('visits').insert({eye_id:e.id, visit_code:stage, data:{dna:true, marked:todayISO()}}); if(r.error) throw r.error; }
+      const both = $('#cbDnaBoth', box) && $('#cbDnaBoth', box).checked && mateDnaOk();
+      for(const x of both ? [e, mate] : [e]) await cbMarkDna(x, stage);
     } else {   /* to do: clear what this card holds */
       if(was==='sched'){ if(phase==='post') await saveAppt(e, stage, null); else await cbPatchPlan(e, P=>{ if(isTx) P.surgery_at = ''; else delete P.at[type]; return P; }); }
       if(was==='dna'){ const v = visitOf(e.id, stage); if(v){ const r = await S.sb.from('visits').delete().eq('id', v.id); if(r.error) throw r.error; } }

@@ -713,6 +713,19 @@ function toast(msg, bad=false){
 
 /* a dialog with unsaved changes sets modalGuard = () => true-to-close (the case board cards); Save closes with closeModal() */
 let modalGuard = null;
+/* Tab / Shift+Tab inside an open dialog go round its own fields and buttons, never out to the page or the browser */
+document.addEventListener('keydown', ev => {
+  if(ev.key!=='Tab' || ev.defaultPrevented || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+  const md = document.querySelector('#modal .md'); if(!md || document.querySelector('#viewer') && document.querySelector('#viewer').innerHTML) return;
+  const f = [...md.querySelectorAll('input, select, textarea, button, a[href], [tabindex]')]
+    .filter(x=>!x.disabled && x.tabIndex >= 0 && x.type!=='hidden' && !x.classList.contains('dtx-h') && x.offsetParent!==null);
+  if(!f.length) return;
+  const body = f.filter(x=>!x.closest('.mh'));                 /* back round to the first input field (not the × or the status tabs) */
+  const first = body.find(x=>/^(INPUT|SELECT|TEXTAREA)$/.test(x.tagName)) || body[0] || f[0], last = f[f.length-1], a = document.activeElement;
+  if(!md.contains(a)){ ev.preventDefault(); (ev.shiftKey ? last : first).focus(); return; }
+  if(!ev.shiftKey && a===last){ ev.preventDefault(); first.focus(); }
+  else if(ev.shiftKey && (a===first || a===f[0])){ ev.preventDefault(); last.focus(); }
+});
 function requestCloseModal(){ if(modalGuard && $('#modal').innerHTML && !modalGuard()) return false; closeModal(); return true; }
 function openModal(title, bodyHtml, {xl=false}={}){
   modalGuard = null;
