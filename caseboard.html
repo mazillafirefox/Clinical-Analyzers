@@ -1601,9 +1601,10 @@ function cbStageLine(c, V){
 function cbStageOpen(c, V){
   const k = c.id + V.k; if(CB.st[k] !== undefined) return CB.st[k];
   const its = c.items.filter(i=>i.phase==='post' && i.stage===V.k);
-  if(its.some(i=>!cbClosed(i) && i.f && ['due','overdue','booked'].includes(i.f.status))) return true;
   const first = cbStages(c).find(x=>c.items.some(i=>i.phase==='post' && i.stage===x.k && !cbClosed(i)));
-  return !!first && first.k===V.k;
+  const open = its.some(i=>!cbClosed(i) && i.f && ['due','overdue','booked'].includes(i.f.status)) || (!!first && first.k===V.k);
+  if(open) CB.st[k] = true;              /* once shown open, a group stays open until you close it (never folds by itself after a save) */
+  return open;
 }
 function cbBoard(c){
   const pre = c.items.filter(i=>i.phase==='pre');
