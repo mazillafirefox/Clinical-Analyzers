@@ -1451,7 +1451,8 @@ function cbItems(e){
       let state;
       if(v && v.data && v.data.dna) state = 'dna';
       else if((T.filesOnly && cbMaps(e, V.k).length) || (v && cbHas(v.data, T.keys))) state = 'done';
-      else if(v && v.data && v.data.date) state = 'skip';                  /* visit recorded, this was not measured */
+      else if(v && v.data && v.data.date && cbVisitOver(f, v.data.date)) state = 'skip';   /* visit recorded and over, this was not measured */
+      else if(v && v.data && v.data.date) state = 'todo';                  /* visit recorded, its other cards still to enter */
       else if(f && f.appt) state = 'sched';
       else state = 'todo';
       out.push({e, phase:'post', type:t, stage:V.k, state, f, v, at: f && f.appt || '', date: v && v.data ? v.data.date : ''});
@@ -1460,6 +1461,9 @@ function cbItems(e){
   return out;
 }
 const cbClosed = it => ['done','dna','skip'].includes(it.state);
+/* a card left empty counts as “not recorded at the visit” only once the visit is over:
+   after the end of its window, and at least 3 days after the recorded visit date (entering the cards can take a few days) */
+function cbVisitOver(f, vdate){ const end = [f && f.to, isoOk(vdate) ? addDays(vdate, 3) : ''].filter(Boolean).sort().pop(); return !!end && todayISO() > end; }
 /* cases of a patient: both eyes in one case when they have the same procedure */
 function cbCases(p){
   const es = eyesOf(p.id).slice().sort((a,b)=>a.side.localeCompare(b.side));
